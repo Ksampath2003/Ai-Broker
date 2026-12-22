@@ -9,7 +9,7 @@ from broker.agents.researcher import check_comps
 from broker.llm import read_stream
 from broker.models import Case, Comp, Facts, Lot, Quote, Research, Skepticism
 from broker.money import decide, ebay_fee, max_bid
-from broker.screen import shortlist
+from broker.screen import in_focus, rough_metal_value, shortlist
 from broker.sources.usauctionbrokers import parse_lots
 
 CFG = config.load()
@@ -165,6 +165,15 @@ def test_every_place_to_sell_is_compared():
 def test_coins_are_never_planned_for_facebook():
     coin = facts(kind="coin_bullion")
     assert "facebook" not in decide(case(f=coin, comps=[comp(3000)]), CFG).options
+
+
+def test_silver_coins_are_found_when_the_listing_never_says_silver():
+    def coin(lot_id, text):
+        return Lot(source="t", lot_id=lot_id, url="u", title=text, description="", category="Coins > Other")
+    lots = [coin("big", "Quarter dollar big coin, 155.5 grams"), coin("dimes", "12 Mercury Dimes"),
+            coin("small", "Quarter dollar, 5.7 grams"), coin("nickels", "200 Buffalo Nickels")]
+    assert [x.lot_id for x in lots if in_focus(x, SPOT)] == ["big", "dimes"]
+    assert rough_metal_value(lots[0], SPOT) == pytest.approx(155.5 / 31.1035 * 0.999 * SPOT["silver"])
 
 
 def test_plain_gold_stays_in_focus_when_ebay_pays_more():
