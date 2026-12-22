@@ -29,6 +29,7 @@ it for $571 or less". To compare against real bids, copy them into `bids.csv` wi
 | Path | What it is |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The whole system, including the parts not built yet |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What was asked for, what was decided, and open questions |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | What was tested, what it showed, what to try next |
 | [connectors/](connectors/README.md) | The space for your MCP servers |
 | [config.toml](config.toml) | Fees, taxes, profit target and every assumption |
