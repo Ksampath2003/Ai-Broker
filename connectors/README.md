@@ -47,15 +47,21 @@ once:
 ```
 
 A separate Chrome window opens on the site's login page. Sign in there, then press Cmd+Q in that window. It then reads one
-lot to check that it works. Run the same command again if the tool ever says you are not signed in.
+lot to check that it works. **The site ends each sign-in after 24 hours**, so run the same command again when the tool
+says you are not signed in.
 
-- **Tool:** `current_bids(lot_ids)`, up to 20 lots. Each row has `lot_id`, `current_bid`, `shipping` and `checked_at`. A
-  value is empty when the page shows no amount. It gives an error, never a guess, when you are signed out.
+- **Tool:** `current_bids(lot_ids)`, up to 20 lots. Each row has `lot_id`, `current_bid`, `shipping`, `checked_at` and
+  `error`. A value is empty when the page shows no amount. It gives an error, never a guess, when you are signed out.
+- **If a lot fails, reading stops there.** Lots already read are kept, and the rest come back with the reason in `error`.
+  "Too Many Requests" means leave the site alone for a while. Do not retry in a loop.
+- **It goes slowly.** The site answers about one request a second and refuses more. Pages are loaded 4 seconds apart, with
+  scripts and pictures off, so each lot costs the site one request.
 - **It only reads.** It loads a lot's page and takes the amounts printed on it. It cannot press a button or bid.
 - **Your sign-in stays on your Mac**, in its own Chrome profile under `~/Library/Application Support/Broker/`. That is
   outside this folder, so it is never published. Delete that folder to remove the sign-in.
 - **The price researcher cannot see bids**, so a bid cannot sway its estimate of what an item is worth.
-- **State on 2026-12-22:** working. It has read real bids and shipping. How a lot with no bids looks is still a guess.
+- **State on 2026-12-22:** working. Reads failed from 2:17 to 2:58 PM because pages loaded with scripts on went over the
+  site's limit; that is fixed. A long list has not been read since the fix. How a lot with no bids looks is still a guess.
 
 ## Add one
 
