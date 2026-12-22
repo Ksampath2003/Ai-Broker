@@ -8,7 +8,7 @@ from .models import Case, Decision, Lot
 
 GRAMS_PER_TROY_OUNCE = 31.1035
 GRAMS_PER_CARAT = 0.2
-PLACES = {"metal": "a gold or silver buyer", "ebay": "eBay", "facebook": "Facebook Marketplace"}
+PLACES = {"metal": "Gold or silver buyer", "ebay": "eBay", "facebook": "Facebook Marketplace"}
 PRECIOUS = ("gold", "silver", "platinum")
 
 

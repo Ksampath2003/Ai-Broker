@@ -83,8 +83,8 @@ def write(chosen: list[Pick], passed: list[tuple[Case, str]], budget: float) -> 
                 f"Bid up to ${d.max_bid:,.0f}. At ${p.price:,.0f} it costs ${p.cost:,.0f} in all and should bring "
                 f"${d.net_after_selling:,.0f} after selling costs, a profit of ${p.profit:,.0f}.", "",
                 "| Where to sell | In hand | Profit |", "|---|---|---|"]
-        out += [f"| {PLACES[place][0].upper() + PLACES[place][1:]} | ${money:,.0f} | ${money - p.cost:,.0f} |" if (money := d.options.get(place))
-                else f"| {PLACES[place][0].upper() + PLACES[place][1:]} | Not enough price evidence, or not allowed | |" for place in PLACES]
+        out += [f"| {PLACES[place]} | ${money:,.0f} | ${money - p.cost:,.0f} |" if (money := d.options.get(place))
+                else f"| {PLACES[place]} | Not enough price evidence, or not allowed | |" for place in PLACES]
         out += ["", "Why:", ""]
         out += [f"{i}. {step}" for i, step in enumerate(d.steps, 1)]
         out += ["", "What could go wrong:", ""] + [f"- {risk.severity}: {risk.risk}" for risk in case.skeptic.risks] + [""]
