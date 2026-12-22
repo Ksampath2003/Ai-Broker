@@ -27,9 +27,26 @@ def five_ounce_quarter(lot: Lot) -> bool:
     return bool(re.search(r"\bquarter\b", lot.text, re.I) and weight and 150 <= float(weight[1]) <= 160)
 
 
+FACE_VALUE = re.compile(r"\$\s*(\d+(?:\.\d+)?)\s+(?:total\s+)?face(?:\s+value)?\b.{0,40}\b90\s*%\s*silver", re.I | re.S)
+GOLD_FIVE = re.compile(r"\$5\s+gold", re.I)
+MODERN = re.compile(r"\b(?:19(?:8[4-9]|9\d)|20\d\d)\b")
+
+
+def known_coin_metal(lot: Lot, spot: dict[str, float]) -> float:
+    """Metal in US coins whose weight is standard, so the listing need not state it."""
+    if face := FACE_VALUE.search(lot.text):
+        return float(face[1]) * 0.715 * spot["silver"]      # dealers count 0.715 oz per $1 of worn 90% coins
+    if GOLD_FIVE.search(lot.text) and MODERN.search(lot.text) and "commemorative" in lot.text.lower():
+        dollar = 0.7734 * spot["silver"] if re.search(r"silver dollar", lot.text, re.I) else 0
+        return 0.2419 * spot["gold"] + dollar
+    return 0.0
+
+
 def rough_metal_value(lot: Lot, spot: dict[str, float]) -> float:
     """Regex guess used only for ranking and as the no-AI baseline in experiments."""
     text = lot.text
+    if lot.category.startswith("Coins") and (known := known_coin_metal(lot, spot)):
+        return known
     weight = WEIGHT.search(text)
     if not weight or NOT_SOLID.search(text):
         return 0.0

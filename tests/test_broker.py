@@ -176,6 +176,15 @@ def test_silver_coins_are_found_when_the_listing_never_says_silver():
     assert rough_metal_value(lots[0], SPOT) == pytest.approx(155.5 / 31.1035 * 0.999 * SPOT["silver"])
 
 
+def test_standard_coins_are_valued_without_a_stated_weight():
+    def value(text):
+        return rough_metal_value(Lot(source="t", lot_id="1", url="u", title=text, description="", category="Coins > Other"), SPOT)
+    assert value("$10 Total Face Value of 90% SILVER coinage") == pytest.approx(7.15 * SPOT["silver"])
+    assert value("1989 commemorative set, Silver Dollar and $5 Gold Piece") == pytest.approx(
+        0.2419 * SPOT["gold"] + 0.7734 * SPOT["silver"])
+    assert value("1909 $5 Gold Indian") == 0
+
+
 def test_plain_gold_stays_in_focus_when_ebay_pays_more():
     c = case(f=facts(weight_g=7), comps=[comp(700)])
     c.decision = decide(c, CFG)
