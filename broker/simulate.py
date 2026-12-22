@@ -1,0 +1,101 @@
+"""The simulation: which reviewed lots it would have bought with your budget, and why.
+
+Plain code over saved reviews. It uses no agent, places no bid and spends nothing.
+"""
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass
+
+from . import config
+from .models import Case
+from .money import terms, total_cost
+from .report import headline
+
+
+@dataclass
+class Pick:
+    case: Case
+    price: float        # the bid it is assumed to win at
+    cost: float         # everything paid, including premium, tax and shipping
+    profit: float
+
+
+def latest_reviews() -> list[Case]:
+    """The newest review of each lot."""
+    cases = {}
+    for file in sorted((config.DATA / "runs").glob("*/cases.json")):
+        for row in json.loads(file.read_text()):
+            cases[row["lot"]["lot_id"]] = Case.model_validate(row)
+    return list(cases.values())
+
+
+def in_focus(case: Case) -> bool:
+    """Solid metal and bullion coins, because their metal value can be worked out."""
+    return case.decision.route == "metal" or case.facts.kind == "coin_bullion"
+
+
+def plan(cases: list[Case], budget: float, cfg: dict) -> tuple[list[Pick], list[tuple[Case, str]]]:
+    """The set of lots with the most profit whose total cost stays under the budget, and why the others lost out."""
+    options, passed = [], []
+    for case in cases:
+        d = case.decision
+        if d.verdict not in ("UNDERVALUED", "UNDERVALUED_BELOW"):
+            passed.append((case, headline(case)))
+        elif not in_focus(case):
+            passed.append((case, "Outside the current focus on solid metal and bullion coins."))
+        else:
+            # With no current bid, assume the worst case: it costs the full limit.
+            price = d.max_bid if case.lot.current_bid is None else case.lot.current_bid
+            cost = total_cost(price, *terms(case.lot, cfg), cfg)
+            if cost >= budget:
+                passed.append((case, f"Too big for the budget: about ${cost:,.0f} in all at ${price:,.0f}."))
+            else:
+                options.append(Pick(case, price, cost, d.net_after_selling - cost))
+    best: dict[int, tuple[float, list[Pick]]] = {0: (0.0, [])}      # money spent -> best profit and lots so far
+    for pick in options:
+        for spent, (gain, chosen) in list(best.items()):
+            total = spent + math.ceil(pick.cost)
+            if total < budget and gain + pick.profit > best.get(total, (-1.0, []))[0]:
+                best[total] = (gain + pick.profit, [*chosen, pick])
+    chosen = max(best.values(), key=lambda plan: plan[0])[1]
+    passed += [(p.case, "A good candidate, but the chosen lots make better use of the budget.")
+               for p in options if p not in chosen]
+    return chosen, passed
+
+
+def write(chosen: list[Pick], passed: list[tuple[Case, str]], budget: float) -> str:
+    spent, profit = sum(p.cost for p in chosen), sum(p.profit for p in chosen)
+    out = ["# Simulation: what it would have bought", "",
+           f"No money was spent and no bid was placed. Budget: under ${budget:,.0f} for everything, all costs included.", "",
+           f"**{len(chosen)} lots, ${spent:,.0f} spent, ${profit:,.0f} expected profit.**", ""]
+    if any(p.case.lot.current_bid is None for p in chosen):
+        out += ["Current bids are unknown, so lots are priced at the bid limit. That is the most it would pay. Someone "
+                "else may bid more, and then it would not buy.", ""]
+    for p in chosen:
+        case, d = p.case, p.case.decision
+        out += [f"## Buy: {case.lot.title}", "", f"[Lot {case.lot.lot_id}]({case.lot.url}), closes {case.lot.end_time}", "",
+                f"Bid up to ${d.max_bid:,.0f}. At ${p.price:,.0f} it costs ${p.cost:,.0f} in all and should bring "
+                f"${d.net_after_selling:,.0f} after selling costs, a profit of ${p.profit:,.0f}.", "", "Why:", ""]
+        out += [f"{i}. {step}" for i, step in enumerate(d.steps, 1)]
+        out += ["", "What could go wrong:", ""] + [f"- {risk.severity}: {risk.risk}" for risk in case.skeptic.risks] + [""]
+    out += ["## Not bought", "", "| Lot | Item | Why not |", "|---|---|---|"]
+    out += [f"| [{c.lot.lot_id}]({c.lot.url}) | {c.lot.title.replace('|', '/')} | {why} |" for c, why in passed]
+    return "\n".join(out) + "\n"
+
+
+def run(cfg: dict) -> None:
+    budget = cfg.get("simulation", {}).get("budget")
+    if not budget:
+        raise SystemExit("Set your budget in data/private.toml:\n[simulation]\nbudget = 500")
+    cases = latest_reviews()
+    if not cases:
+        raise SystemExit("Nothing reviewed yet. Run: python -m broker find")
+    chosen, passed = plan(cases, budget, cfg)
+    path = config.DATA / "simulation.md"
+    path.write_text(write(chosen, passed, budget))
+    for p in chosen:
+        print(f"{p.case.lot.lot_id}  up to ${p.case.decision.max_bid:,.0f}, ${p.cost:,.0f} in all, "
+              f"${p.profit:,.0f} profit  {p.case.lot.title[:60]}")
+    print(f"{len(chosen)} of {len(cases)} reviewed lots chosen. Read {path}")

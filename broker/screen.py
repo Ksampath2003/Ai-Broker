@@ -12,6 +12,9 @@ NOT_SOLID = re.compile(r"\b(?:plated?|filled|vermeil|tone|bonded|clad)\b", re.I)
 BULLION = re.compile(r"(gold|silver|platinum).{0,25}(eagle|maple|buffalo|krugerrand|bar\b)|\.999", re.I)
 BRANDS = re.compile(r"rolex|omega|cartier|tiffany|david yurman|herm[eè]s|chanel|louis vuitton|gucci|judith ripka|"
                     r"john hardy|bulgari|van cleef|breitling|tag heuer|mikimoto|ferragamo|celine", re.I)
+STONES = re.compile(r"\b(?:diamond|sapphire|ruby|emerald|topaz|opal|pearl|amethyst|aquamarine|garnet|tourmaline|"
+                    r"gemstone|cttw|ctw|carats?)", re.I)
+COIN_METAL = re.compile(r"\b(?:gold|silver|platinum)\b", re.I)
 GRADED = re.compile(r"\b(?:pcgs|ngc|pmg|gia|psa)\b", re.I)
 
 
@@ -28,13 +31,24 @@ def rough_metal_value(lot: Lot, spot: dict[str, float]) -> float:
     return ounces * 0.925 * spot["silver"] if SILVER.search(text) else 0.0
 
 
-def score(lot: Lot, spot: dict[str, float]) -> float:
+def in_focus(lot: Lot, spot: dict[str, float]) -> bool:
+    """Solid metal with a stated weight, or a gold, silver or platinum coin or bar."""
+    if lot.category.startswith("Coins"):
+        return bool(COIN_METAL.search(lot.text) or BULLION.search(lot.text))
+    return rough_metal_value(lot, spot) > 0
+
+
+def score(lot: Lot, spot: dict[str, float], focused: bool = False) -> float:
     points = min(rough_metal_value(lot, spot) / 20, 60)
-    points += 35 * bool(BRANDS.search(lot.text)) + 25 * bool(BULLION.search(lot.text))
+    points += 25 * bool(BULLION.search(lot.text))
+    # In focus, plain metal comes before pieces whose stones cannot be priced yet, and a brand adds nothing.
+    points += 20 * (not STONES.search(lot.text)) if focused else 35 * bool(BRANDS.search(lot.text))
     points += 15 * bool(GRADED.search(lot.text))
     return points
 
 
-def shortlist(lots: list[Lot], spot: dict[str, float], limit: int) -> list[Lot]:
-    ranked = sorted(lots, key=lambda lot: score(lot, spot), reverse=True)
-    return [lot for lot in ranked if score(lot, spot) > 0][:limit]
+def shortlist(lots: list[Lot], spot: dict[str, float], limit: int, focused: bool = False) -> list[Lot]:
+    if focused:
+        lots = [lot for lot in lots if in_focus(lot, spot)]
+    ranked = sorted(lots, key=lambda lot: score(lot, spot, focused), reverse=True)
+    return [lot for lot in ranked if score(lot, spot, focused) > 0][:limit]

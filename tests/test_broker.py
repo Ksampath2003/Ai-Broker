@@ -3,12 +3,13 @@ import json
 
 import pytest
 
-from broker import config, connectors, report
+from broker import config, connectors, report, simulate
 from broker.agents.identifier import check_quotes
 from broker.agents.researcher import check_comps
 from broker.llm import read_stream
 from broker.models import Case, Comp, Facts, Lot, Quote, Research, Skepticism
 from broker.money import decide, ebay_fee, max_bid
+from broker.screen import shortlist
 from broker.sources.usauctionbrokers import parse_lots
 
 CFG = config.load()
@@ -136,6 +137,49 @@ def test_write_tools_never_reach_an_agent():
     server = {"command": "python", "args": [], "read_tools": ["search_posts"], "write_tools": ["create_post"]}
     access = connectors.for_researcher({"reddit": server})
     assert access.tools == ("mcp__reddit__search_posts",) and access.blocked == ("mcp__reddit__create_post",)
+
+
+def reviewed(lot_id, weight, **kw):
+    c = case(lot(lot_id=lot_id, **kw), facts(weight_g=weight))
+    c.decision = decide(c, CFG)
+    return c
+
+
+def test_simulation_stays_under_budget_and_explains_every_lot():
+    cases = [reviewed("a", 9), reviewed("b", 7), reviewed("c", 5), reviewed("big", 200), reviewed("none", None)]
+    chosen, passed = simulate.plan(cases, 1000, CFG)
+    assert chosen and sum(p.cost for p in chosen) < 1000 and all(p.profit >= 30 for p in chosen)
+    assert len(chosen) + len(passed) == len(cases)
+    assert "Too big for the budget" in dict((c.lot.lot_id, why) for c, why in passed)["big"]
+    text = simulate.write(chosen, passed, 1000)
+    assert "Metal value" in text and "No money was spent" in text
+
+
+def test_simulation_uses_the_real_bid_when_it_is_known():
+    [pick], _ = simulate.plan([reviewed("a", 9, current_bid=100)], 1000, CFG)
+    assert pick.price == 100 and pick.cost == pytest.approx(100 * 1.21 * 1.07 + 40)
+
+
+def test_simulation_leaves_out_lots_outside_the_focus():
+    c = case(f=facts(kind="art", metal="none", purity=None, weight_g=None), comps=[comp(400)])
+    c.decision = decide(c, CFG)
+    chosen, [(_, why)] = simulate.plan([c], 1000, CFG)
+    assert not chosen and "Outside the current focus" in why
+
+
+def test_focus_keeps_metal_and_bullion_and_puts_plain_metal_first():
+    lots = [lot(lot_id="stones", description="14K gold, 20 grams, diamond accents"), lot(lot_id="plain"),
+            lot(lot_id="art", title="Signed print", description="Framed", category="Art"),
+            lot(lot_id="coin", title="$5 American Gold Eagle", description="BU", category="Coins > Gold"),
+            lot(lot_id="nickel", title="Buffalo nickels", description="Assorted", category="Coins")]
+    assert [x.lot_id for x in shortlist(lots, SPOT, 9, focused=True)] == ["plain", "coin", "stones"]
+
+
+def test_private_numbers_override_the_public_ones(tmp_path):
+    file = tmp_path / "private.toml"
+    file.write_text("[simulation]\nbudget = 7\n[target]\nmin_profit = 99\n")
+    cfg = config.load(file)
+    assert cfg["simulation"]["budget"] == 7 and cfg["target"]["min_profit"] == 99 and cfg["target"]["min_roi"] == 0.25
 
 
 def test_report_shows_the_reasoning():

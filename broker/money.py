@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from statistics import quantiles
 
-from .models import Case, Decision
+from .models import Case, Decision, Lot
 
 GRAMS_PER_TROY_OUNCE = 31.1035
 GRAMS_PER_CARAT = 0.2
@@ -30,6 +30,17 @@ def percentile(values: list[float], pct: float) -> float:
     if len(values) == 1:
         return values[0]
     return quantiles(values, n=100, method="inclusive")[int(pct) - 1]
+
+
+def terms(lot: Lot, cfg: dict) -> tuple[float, float]:
+    """The lot's own buyer's premium and shipping, or the defaults when it does not state them."""
+    costs = cfg["costs"]
+    return (costs["default_premium_pct"] if lot.premium_pct is None else lot.premium_pct,
+            costs["inbound_shipping"] if lot.shipping is None else lot.shipping)
+
+
+def total_cost(bid: float, premium_pct: float, shipping: float, cfg: dict) -> float:
+    return bid * (1 + premium_pct / 100) * (1 + cfg["costs"]["purchase_tax_rate"]) + shipping
 
 
 def max_bid(net: float, premium_pct: float, shipping: float, cfg: dict) -> float:
@@ -108,8 +119,7 @@ def decide(case: Case, cfg: dict) -> Decision:
         return Decision(verdict="NOT_ENOUGH_EVIDENCE", evidence="weak", **base)
 
     net, route, evidence = max(routes)
-    premium = c["default_premium_pct"] if lot.premium_pct is None else lot.premium_pct
-    shipping = c["inbound_shipping"] if lot.shipping is None else lot.shipping
+    premium, shipping = terms(lot, cfg)
     bid = max_bid(net, premium, shipping, cfg)
     t = cfg["target"]
     steps.append(f"Highest sensible bid: leaves at least {t['min_roi']:.0%} and ${t['min_profit']:.0f} profit after "

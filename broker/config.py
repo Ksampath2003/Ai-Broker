@@ -1,4 +1,4 @@
-"""Loads config.toml and the optional .env file."""
+"""Loads config.toml, your private overrides in data/private.toml, and the optional .env file."""
 from __future__ import annotations
 
 import os
@@ -9,8 +9,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
 
-def load(path: Path | None = None) -> dict:
-    return tomllib.loads((path or ROOT / "config.toml").read_text())
+def load(private: Path | None = None) -> dict:
+    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    private = private or DATA / "private.toml"
+    if private.exists():
+        for section, values in tomllib.loads(private.read_text()).items():
+            cfg.setdefault(section, {}).update(values)
+    return cfg
 
 
 def load_env(path: Path | None = None) -> None:

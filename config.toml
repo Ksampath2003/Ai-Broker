@@ -2,12 +2,15 @@
 # "ASSUMPTION" marks a guess that has not been measured yet.
 
 [model]
-name = "claude-opus-5-5"
+name = "claude-opus-5-6"
 timeout_seconds = 420
 
 [source]
 delay_seconds = 2.0        # pause between page requests
 user_agent = "Mozilla/5.0 (compatible; auction-research/0.1)"
+
+[focus]
+metal_and_coins_only = true   # solid metal and bullion coins. Set to false to rank everything
 
 [pricing]
 # What a comparable is worth as evidence of a price a buyer would really pay.

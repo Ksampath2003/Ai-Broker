@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from . import config, connectors, report
+from . import config, connectors, report, simulate
 from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
@@ -49,7 +49,8 @@ def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
     print(report.metals_line(metals))
     if bids:
         add_bids(lots, bids)
-    chosen = [lot for lot in lots if lot.lot_id in only] if only else shortlist(lots, spot, limit)
+    chosen = [lot for lot in lots if lot.lot_id in only] if only else shortlist(
+        lots, spot, limit, cfg["focus"]["metal_and_coins_only"])
     mcp = connectors.for_researcher(connectors.load())
 
     def one(lot: Lot):
@@ -94,6 +95,7 @@ def main() -> None:
     f.add_argument("--limit", type=int, default=10, help="how many of the top-ranked lots to review")
     f.add_argument("--lot", action="append", default=[], help="review this lot id (repeatable)")
     f.add_argument("--bids", type=Path, help="CSV of current bids you copied after signing in")
+    commands.add_parser("simulate", help="what it would have bought with your budget, and why; spends nothing")
     commands.add_parser("connectors", help="check your MCP servers")
     args = parser.parse_args()
     config.load_env()
@@ -102,6 +104,8 @@ def main() -> None:
         scan(cfg)
     elif args.command == "find":
         find(cfg, args.limit, args.lot, args.bids)
+    elif args.command == "simulate":
+        simulate.run(cfg)
     else:
         check_connectors()
 
