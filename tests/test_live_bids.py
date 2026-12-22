@@ -33,33 +33,42 @@ def test_signed_out_page_is_refused():
         read(bid="-", button="SIGN IN OR REGISTER TO BID", shipping="Sign in to see estimated shipping")
 
 
-def test_broken_page_is_refused():
-    for codes, reason in (([429, 500], "Too Many Requests"), ([500], "error 500"), ([], "layout may have changed")):
+def test_broken_page_says_what_went_wrong():
+    for code, reason in ((429, "Too Many Requests"), (500, "error 500"), (200, "layout may have changed")):
         with pytest.raises(live_bids.BidError, match=reason):
-            live_bids.parse_lot("This website uses cookies", "123", codes)
+            live_bids.parse_lot("This website uses cookies", "123", code)
 
 
-def test_only_the_sites_own_refusals_count():
-    kinds = {"URL_REQUEST_START_JOB": 1, "HTTP_TRANSACTION_READ_RESPONSE_HEADERS": 2}
-    def answer(number, url, status):
-        return [{"type": 1, "source": {"id": number}, "params": {"url": url}},
-                {"type": 2, "source": {"id": number}, "params": {"headers": [f"HTTP/1.1 {status}"]}}]
-    events = (answer(1, live_bids.SITE + "/auctions/1/lot/123", 200) + answer(2, live_bids.SITE + "/api", 429)
-              + answer(3, "https://tracker.example/x", 403) + [{"type": 3, "source": {"id": 4}}])
-    assert live_bids.refusals({"constants": {"logEventTypes": kinds}, "events": events}) == [429]
+def test_pages_are_kept_apart_even_between_calls(monkeypatch):
+    clock, slept = [100.0], []
+    def sleep(seconds):
+        slept.append(seconds)
+        clock[0] += seconds
+    monkeypatch.setattr(live_bids.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(live_bids.time, "sleep", sleep)
+    monkeypatch.setattr(live_bids, "last_page", float("-inf"))
+    live_bids.wait_turn()
+    clock[0] += 1
+    live_bids.wait_turn()
+    assert slept == [0, live_bids.PAUSE - 1]
 
 
 def test_a_failure_keeps_earlier_bids_and_stops(monkeypatch, tmp_path):
     lots = [{"lot_id": i, "url": f"{live_bids.SITE}/auctions/1/lot/{i}"} for i in ("1", "2", "3")]
     (tmp_path / "lots.json").write_text(json.dumps(lots))
     monkeypatch.setattr(live_bids.config, "DATA", tmp_path)
-    monkeypatch.setattr(live_bids.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(live_bids, "wait_turn", lambda: None)
     opened = []
-    def load(url):
-        opened.append(url[-1])
-        page = PAGE.replace("123", url[-1]).format(bid="$80.00", button="Bid", shipping="Free Shipping!")
-        return (live_bids.visible(page), []) if url[-1] == "1" else ("cookies", [429])
-    monkeypatch.setattr(live_bids, "load", load)
+    class Browser:
+        def __enter__(self):
+            return self
+        def __exit__(self, *_):
+            pass
+        def load(self, url):
+            opened.append(url[-1])
+            page = PAGE.replace("123", url[-1]).format(bid="$80.00", button="Bid", shipping="Free Shipping!")
+            return (200, live_bids.visible(page)) if url[-1] == "1" else (429, "")
+    monkeypatch.setattr(live_bids, "Browser", Browser)
     first, *rest = live_bids.current_bids(["1", "2", "3"])
     assert first["current_bid"] == 80 and first["error"] is None and opened == ["1", "2"]
     assert all(row["current_bid"] is None and "Too Many Requests" in row["error"] for row in rest)

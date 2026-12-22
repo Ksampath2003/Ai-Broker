@@ -14,8 +14,8 @@ import html
 import json
 import os
 import re
+import select
 import subprocess
-import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +26,10 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PROFILE = Path.home() / "Library" / "Application Support" / "Broker" / "usauctionbrokers-chrome"
 SITE = "https://usauctionbrokers.com"
 SIGN_IN = "Not signed in to usauctionbrokers.com. Run this and sign in: .venv/bin/python -m broker.live_bids"
-MAX_LOTS = 20              # each lot is one page load, a few seconds apart
+MAX_LOTS = 20              # lots per call
+PAUSE = 4.0                # seconds between pages. The site answers about one request a second
+PAGE_SECONDS = 40          # give up on a page after this long
+last_page = float("-inf")
 MONEY = r"\$\s*([\d,]+(?:\.\d+)?)"
 
 
@@ -52,38 +55,89 @@ def window_open() -> bool:
     return True
 
 
-def load(url: str) -> tuple[str, list[int]]:
-    """The words a signed-in visitor would see on the page, and the error codes the site answered with, if any."""
-    if window_open():
-        raise BidError("The sign-in window is still open. Quit it with Cmd+Q, then try again.")
-    # The log has addresses and answer codes. Chrome leaves cookies out of it, and it is deleted right after.
-    with tempfile.TemporaryDirectory() as folder:
-        log = Path(folder) / "net.json"
-        try:
-            done = subprocess.run(_chrome("--headless=new", "--virtual-time-budget=15000", f"--log-net-log={log}",
-                                          "--dump-dom", url), capture_output=True, text=True, timeout=60)
-        except subprocess.TimeoutExpired as error:
-            raise BidError(f"{url} took too long to load") from error
-        try:
-            codes = refusals(json.loads(log.read_text()))
-        except (OSError, ValueError):       # no log only means less detail in the error message
-            codes = []
-    return visible(done.stdout), codes
+class Browser:
+    """Your signed-in Chrome, running out of sight, for loading pages one at a time.
 
+    It asks the site for the page itself and nothing else: scripts are off, so the page's own follow-up requests never
+    happen. That matters because the site answers about one request a second and refuses the rest. With scripts on, a
+    single page made several requests at once, one was refused, and the page went blank.
+    """
 
-def refusals(log: dict) -> list[int]:
-    """Error codes (400 and up) in the site's own answers. Other companies' trackers on the page do not count."""
-    kinds = log["constants"]["logEventTypes"]
-    urls, codes = {}, []
-    for event in log["events"]:
-        params, source = event.get("params") or {}, event["source"]["id"]
-        if event["type"] == kinds["URL_REQUEST_START_JOB"] and "url" in params:
-            urls[source] = params["url"]
-        elif event["type"] == kinds["HTTP_TRANSACTION_READ_RESPONSE_HEADERS"] and params.get("headers"):
-            code = int(params["headers"][0].split()[1])
-            if code >= 400 and urls.get(source, "").startswith(SITE + "/"):
-                codes.append(code)
-    return codes
+    def __enter__(self) -> Browser:
+        if window_open():
+            raise BidError("The sign-in window is open, or another read is running. Quit that window with Cmd+Q, or "
+                           "wait for the other read, then try again.")
+        # Chrome takes commands on file 3 and answers on file 4. Nothing listens on the network.
+        commands, self.commands = os.pipe()
+        self.answers, answers = os.pipe()
+        chrome = _chrome("--headless=new", "--remote-debugging-pipe", "--blink-settings=imagesEnabled=false", "about:blank")
+        self.process = subprocess.Popen(["sh", "-c", f'exec "$0" "$@" 3<&{commands} 4>&{answers}', *chrome],
+                                        pass_fds=(commands, answers), stderr=subprocess.DEVNULL)
+        os.close(commands)
+        os.close(answers)
+        self.buffer, self.events, self.number, self.tab = b"", [], 0, None
+        try:
+            target = self.ask("Target.createTarget", url="about:blank")["targetId"]
+            self.tab = self.ask("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+            self.ask("Network.enable")
+            self.ask("Emulation.setScriptExecutionDisabled", value=True)
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_) -> None:
+        # Closing the pipe makes Chrome quit and save its profile.
+        os.close(self.commands)
+        try:
+            self.process.wait(10)
+        except subprocess.TimeoutExpired:
+            self.process.terminate()
+            self.process.wait(10)
+        os.close(self.answers)
+
+    def receive(self, deadline: float) -> dict:
+        while b"\0" not in self.buffer:
+            ready, _, _ = select.select([self.answers], [], [], max(0, deadline - time.monotonic()))
+            chunk = os.read(self.answers, 1 << 16) if ready else b""
+            if not chunk:
+                raise BidError("Chrome stopped answering or the page took too long to load.")
+            self.buffer += chunk
+        message, self.buffer = self.buffer.split(b"\0", 1)
+        return json.loads(message)
+
+    def ask(self, method: str, **params) -> dict:
+        self.number += 1
+        message = {"id": self.number, "method": method, "params": params} | ({"sessionId": self.tab} if self.tab else {})
+        os.write(self.commands, json.dumps(message).encode() + b"\0")
+        deadline = time.monotonic() + PAGE_SECONDS
+        while (reply := self.receive(deadline)).get("id") != self.number:
+            self.events.append(reply)
+        if "error" in reply:
+            raise BidError(f"Chrome could not do {method}: {reply['error'].get('message')}")
+        return reply["result"]
+
+    def load(self, url: str) -> tuple[int, str]:
+        """The site's answer code and the words a signed-in visitor would see."""
+        self.events.clear()
+        page = self.ask("Page.navigate", url=url)
+        if page.get("errorText"):
+            raise BidError(f"{url} could not be opened: {page['errorText']}")
+        code, deadline = 0, time.monotonic() + PAGE_SECONDS
+        while True:
+            event = self.events.pop(0) if self.events else self.receive(deadline)
+            about = event.get("params") or {}
+            if about.get("requestId") != page["loaderId"]:
+                continue
+            if event["method"] == "Network.responseReceived":
+                code = about["response"]["status"]
+            elif event["method"] == "Network.loadingFailed":
+                raise BidError(f"{url} could not be opened: {about.get('errorText')}")
+            elif event["method"] == "Network.loadingFinished":
+                break
+        body = self.ask("Network.getResponseBody", requestId=page["loaderId"])["body"]
+        self.ask("Page.stopLoading")
+        return code, visible(body)
 
 
 def visible(page: str) -> str:
@@ -91,11 +145,16 @@ def visible(page: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
 
 
-def parse_lot(text: str, lot_id: str, codes: list[int] = ()) -> dict:
+def parse_lot(text: str, lot_id: str, code: int = 200) -> dict:
+    if code == 429:
+        raise BidError(f"Lot {lot_id}: the site is limiting how often it can be read (Too Many Requests). Leave it "
+                       "alone for a while.")
+    if code != 200:
+        raise BidError(f"Lot {lot_id}: the site answered with error {code}.")
     # Only this lot's own section: the rest of the page advertises other lots.
     section = re.search(rf"Lot # ?{lot_id}\b(.*?)Buyer's Premium", text)
     if not section:
-        raise BidError(f"Lot {lot_id}: {why_missing(text, codes)}")
+        raise BidError(f"Lot {lot_id}: the page loaded without the lot's details. Its layout may have changed.")
     words = section.group(1)
     if re.search(r"sign in (or register|to (see|view))", words, re.I):
         raise BidError(SIGN_IN)
@@ -106,14 +165,6 @@ def parse_lot(text: str, lot_id: str, codes: list[int] = ()) -> dict:
     return {"lot_id": lot_id,
             "current_bid": float(bid.group(1).replace(",", "")) if bid else None,
             "shipping": float(fee.group(1).replace(",", "")) if fee else 0.0 if "free shipping" in shipping.lower() else None}
-
-
-def why_missing(text: str, codes: list[int]) -> str:
-    if 429 in codes or "too many requests" in text.lower():
-        return "the site is limiting how often it can be read (Too Many Requests). Leave it alone for a while."
-    if codes:
-        return f"the site answered with error {', '.join(str(code) for code in sorted(set(codes)))}."
-    return "the page loaded without the lot's details and the site reported no error. Its layout may have changed."
 
 
 def current_bids(lot_ids: list[str]) -> list[dict]:
@@ -128,22 +179,31 @@ def current_bids(lot_ids: list[str]) -> list[dict]:
     urls = {lot["lot_id"]: lot["url"] for lot in json.loads(saved.read_text())} if saved.exists() else {}
     if unknown := [lot for lot in lot_ids if lot not in urls]:
         raise BidError(f"Unknown lots {', '.join(unknown)}. Run: python -m broker scan")
-    delay, rows = config.load()["source"]["delay_seconds"], []
-    for number, lot_id in enumerate(lot_ids):
-        if not urls[lot_id].startswith(f"{SITE}/auctions/"):
-            raise BidError(f"Lot {lot_id} is not on usauctionbrokers.com")
-        if number:
-            time.sleep(delay)
-        try:
-            text, codes = load(urls[lot_id])
-            row = parse_lot(text, lot_id, codes)
-        except BidError as error:
-            if not rows:
-                raise
-            return rows + [{"lot_id": left, "current_bid": None, "shipping": None, "checked_at": None,
-                            "error": str(error)} for left in lot_ids[number:]]
-        rows.append(row | {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "error": None})
+    if other := [lot for lot in lot_ids if not urls[lot].startswith(f"{SITE}/auctions/")]:
+        raise BidError(f"Not on usauctionbrokers.com: {', '.join(other)}")
+    if not lot_ids:
+        return []
+    rows = []
+    with Browser() as browser:
+        for number, lot_id in enumerate(lot_ids):
+            wait_turn()
+            try:
+                code, text = browser.load(urls[lot_id])
+                row = parse_lot(text, lot_id, code)
+            except BidError as error:
+                if not rows:
+                    raise
+                return rows + [{"lot_id": left, "current_bid": None, "shipping": None, "checked_at": None,
+                                "error": str(error)} for left in lot_ids[number:]]
+            rows.append(row | {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "error": None})
     return rows
+
+
+def wait_turn() -> None:
+    """Keeps pages PAUSE seconds apart, also between one call and the next."""
+    global last_page
+    time.sleep(max(0, last_page + PAUSE - time.monotonic()))
+    last_page = time.monotonic()
 
 
 def sign_in() -> None:
