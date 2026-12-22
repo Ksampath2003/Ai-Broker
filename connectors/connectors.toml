@@ -2,6 +2,7 @@
 #
 # role         "prices"    tools return a list of sales (format in README.md)
 #              "community" tools return text, such as Reddit threads
+#              "bids"      tools return current bids for auction lots
 # read_tools   tools the price researcher may call
 # write_tools  tools that post, list or buy. Declared so they are visible, never handed to an agent. This is a research tool.
 # code_tools   tools the program uses itself. Not handed to an agent.
@@ -25,6 +26,13 @@ tool_env = { coin_prices = ["PCGS_API_TOKEN"] }
 [servers.free_apis.test]
 coin_prices = { pcgs_no = "7953", grade = 63 }
 diamond_price = { carat = 1.01, color = "H", clarity = "VS2", origin = "natural" }
+
+[servers.live_bids]        # current bids on usauctionbrokers.com, through your own account. Sign in first: see README.md
+enabled = true
+role = "bids"
+command = "python"
+args = ["connectors/servers/live_bids.py"]
+code_tools = ["current_bids"]   # for the program, not the price researcher: a bid must not sway its price estimate
 
 [servers.ebay_listings]    # asking prices, not sold prices
 enabled = false            # eBay's API licence restricts this use. Read the note in README.md first.
