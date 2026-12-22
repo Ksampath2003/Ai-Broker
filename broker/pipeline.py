@@ -1,10 +1,28 @@
 """Runs one lot through the agents and records everything in a Case."""
 from __future__ import annotations
 
+from . import live_bids
 from .agents import identifier, researcher, skeptic
 from .connectors import Access
 from .models import Case, Lot, Research
 from .money import decide
+
+
+def add_live_bids(cases: list[Case], cfg: dict) -> str:
+    """Puts today's bid and shipping on each promising lot and redoes the math. Returns a line saying how it went."""
+    wanted = {c.lot.lot_id: c for c in cases if c.decision.verdict in ("UNDERVALUED", "UNDERVALUED_BELOW")}
+    ids, checked = list(wanted), ""
+    try:
+        for start in range(0, len(ids), live_bids.MAX_LOTS):
+            for row in live_bids.current_bids(ids[start:start + live_bids.MAX_LOTS]):
+                case, checked = wanted[row["lot_id"]], row["checked_at"]
+                case.lot.current_bid = row["current_bid"]
+                if row["shipping"] is not None:       # 0 is real: free shipping
+                    case.lot.shipping = row["shipping"]
+                case.decision = decide(case, cfg)
+    except live_bids.BidError as error:
+        return f"Some or all current bids could not be read: {error}"
+    return f"Current bids read at {checked}. They can rise until the auction closes." if checked else "No lot needed a bid check."
 
 
 def appraise(lot: Lot, spot: dict[str, float], cfg: dict, *, mcp: Access | None = None,

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from broker import config, connectors, report, simulate
+from broker import config, connectors, pipeline, report, simulate
 from broker.agents.identifier import check_quotes
 from broker.agents.researcher import check_comps
 from broker.llm import read_stream
@@ -151,7 +151,7 @@ def test_simulation_stays_under_budget_and_explains_every_lot():
     assert chosen and sum(p.cost for p in chosen) < 1200 and all(p.profit >= 30 for p in chosen)
     assert len(chosen) + len(passed) == len(cases)
     assert "Too big for the budget" in dict((c.lot.lot_id, why) for c, why in passed)["big"]
-    text = simulate.write(chosen, passed, 1200)
+    text = simulate.write(chosen, passed, 1200, "", CFG)
     assert "Metal value" in text and "No money was spent" in text
 
 
@@ -173,9 +173,28 @@ def test_plain_gold_stays_in_focus_when_ebay_pays_more():
     assert c.decision.route == "ebay" and simulate.in_focus(c)
 
 
-def test_simulation_uses_the_real_bid_when_it_is_known():
-    [pick], _ = simulate.plan([reviewed("a", 9, current_bid=100)], 1200, CFG)
-    assert pick.price == 100 and pick.cost == pytest.approx(100 * 1.21 * 1.07 + 40)
+def test_live_bids_and_shipping_redo_the_math(monkeypatch):
+    cases = [reviewed("low", 9), reviewed("high", 9), reviewed("none", None)]
+    asked = []
+    def bids(ids):
+        asked.extend(ids)
+        return [{"lot_id": i, "current_bid": 100.0 if i == "low" else 9000.0, "shipping": 0.0, "checked_at": "now"} for i in ids]
+    monkeypatch.setattr(pipeline.live_bids, "current_bids", bids)
+    before = cases[0].decision.max_bid
+    pipeline.add_live_bids(cases, CFG)
+    assert asked == ["low", "high"] and cases[0].decision.max_bid > before      # free shipping raises the limit
+    [pick], passed = simulate.plan(cases, 1200, CFG)
+    assert pick.case.lot.lot_id == "low" and "current bid of $9,000" in dict((c.lot.lot_id, w) for c, w in passed)["high"]
+
+
+def test_unread_bids_are_never_called_a_buy(monkeypatch):
+    def signed_out(ids):
+        raise pipeline.live_bids.BidError("Not signed in")
+    monkeypatch.setattr(pipeline.live_bids, "current_bids", signed_out)
+    cases = [reviewed("a", 9)]
+    note = pipeline.add_live_bids(cases, CFG)
+    text = simulate.write(*simulate.plan(cases, 1200, CFG), 1200, note, CFG)
+    assert "Not signed in" in text and "Would buy" not in text
 
 
 def test_simulation_leaves_out_lots_outside_the_focus():

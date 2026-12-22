@@ -14,7 +14,7 @@ from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
 from .money import most_metal
-from .pipeline import appraise
+from .pipeline import add_live_bids, appraise
 from .screen import shortlist
 from .sources.usauctionbrokers import USAuctionBrokers
 
@@ -65,6 +65,8 @@ def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
 
     with ThreadPoolExecutor(4) as pool:
         cases = [case for case in pool.map(one, chosen) if case]
+    if not bids:      # after the agents are done, so a bid cannot sway them
+        print(add_live_bids(cases, cfg))
     out = config.DATA / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
     (out / "cases.json").write_text(json.dumps([c.model_dump() for c in cases], indent=1))

@@ -34,9 +34,9 @@ budget = 500
 .venv/bin/python -m broker simulate
 ```
 
-The site shows the current bid only after you sign in, so each result is a price limit: "undervalued if you can win
-it for $571 or less". To compare against real bids, copy them into `bids.csv` with the columns
-`lot_id,current_bid,shipping` and add `--bids bids.csv`.
+Both commands check current bids and shipping through your own signed-in account
+([setup](connectors/README.md#current-bids-from-your-account)). Without a sign-in, each result is only a price limit.
+You can also copy bids into `bids.csv` with the columns `lot_id,current_bid,shipping` and give `find` `--bids bids.csv`.
 
 ## Where things are
 

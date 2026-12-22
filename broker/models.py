@@ -17,7 +17,7 @@ class Lot(BaseModel):
     starting_bid: float | None = None
     end_time: str = ""
     image_url: str | None = None
-    # Filled in only from what you supply (bids.csv), never scraped. See docs/SITE_RULES.md.
+    # From your signed-in account (live_bids.py) or bids.csv. The scout never fills these in, and agents never see them.
     current_bid: float | None = None
     shipping: float | None = None
 
