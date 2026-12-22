@@ -1,7 +1,7 @@
 """Plugs your MCP servers into the researcher.
 
 Servers are declared in connectors/connectors.toml. A tool reaches an agent only if it is listed under
-read_tools. Anything under write_tools (posting, listing, buying) is refused here: phase 1 only looks.
+read_tools. Anything under write_tools (posting, listing, buying) is refused here: this is a research tool.
 """
 from __future__ import annotations
 
