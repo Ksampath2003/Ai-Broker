@@ -4,6 +4,8 @@ Run on 2026-12-22 against auction 1132 (812 open lots). Each experiment ran once
 then all of them ran again. The second numbers are from the same lots that revealed the problems, so they show the
 fixes work there, not that they work everywhere.
 
+These results are from Opus 5.5. The agents moved to Opus 5.6 afterwards and have not been measured on it.
+
 Claude wrote the answer key and the trap listings, and Claude is also the model being tested. Nothing here has been
 checked against a real resale yet. That is the biggest gap.
 

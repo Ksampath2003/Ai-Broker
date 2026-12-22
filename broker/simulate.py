@@ -69,7 +69,7 @@ def write(chosen: list[Pick], passed: list[tuple[Case, str]], budget: float) -> 
     spent, profit = sum(p.cost for p in chosen), sum(p.profit for p in chosen)
     out = ["# Simulation: what it would have bought", "",
            f"No money was spent and no bid was placed. Budget: under ${budget:,.0f} for everything, all costs included.", "",
-           f"**{len(chosen)} lots, ${spent:,.0f} spent, ${profit:,.0f} expected profit.**", ""]
+           f"**Lots bought: {len(chosen)}. ${spent:,.0f} spent, ${profit:,.0f} expected profit.**", ""]
     if any(p.case.lot.current_bid is None for p in chosen):
         out += ["Current bids are unknown, so lots are priced at the bid limit. That is the most it would pay. Someone "
                 "else may bid more, and then it would not buy.", ""]

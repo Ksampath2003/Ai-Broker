@@ -21,6 +21,18 @@ python3 -m venv .venv
 `scan` downloads every open lot. `find` ranks them, sends the top ones to the agents and writes an explained
 report to `data/runs/<time>/report.md`. To review one lot, use `--lot 3981246`.
 
+`simulate` shows which reviewed lots it would have bought with your budget, and why. It spends nothing. Set the
+budget in `data/private.toml`, which is never published:
+
+```toml
+[simulation]
+budget = 500
+```
+
+```bash
+.venv/bin/python -m broker simulate
+```
+
 The site shows the current bid only after you sign in, so each result is a price limit: "undervalued if you can win
 it for $571 or less". To compare against real bids, copy them into `bids.csv` with the columns
 `lot_id,current_bid,shipping` and add `--bids bids.csv`.

@@ -70,7 +70,24 @@ A `role = "community"` tool, such as Reddit search, can return any text. It adds
 List tools that look things up under `read_tools`. List tools that post, buy or change anything under `write_tools`.
 Agents can call only `read_tools`, and cannot see the others.
 
-## What to build first
+## eBay sold prices
 
-A sold-price server for eBay. In testing, web search rarely produced a completed sale with a link, and that is the
-main reason lots come back as "not enough evidence". See [the experiments](../docs/EXPERIMENTS.md).
+A listing price is what a seller hopes for. A sold price is what a buyer paid, so it is the best evidence of what you
+could resell an item for. Web search rarely finds one, which is why many lots end as "not enough evidence".
+
+Checked on 2026-12-22. One search is one request and returns up to 240 sales.
+
+| Service | Free each month | First paid plan | Good to know |
+|---|---|---|---|
+| [eBay Sold Listings API](https://ebaysoldlistingsapi.com) | 50 searches | $9.99 for 3,000 | Its sample reply has the link, date and condition, and it offers the real Best Offer price |
+| [CompsAPI](https://compsapi.com) | 100 searches | $9 for 5,000 | 3 years of history. Confirm that each sale has a link, which this project needs |
+| [Trawl on Apify](https://apify.com/trawl/ebay-sold-listings-api) | About 2,000 sales | $2.50 per 1,000 sales | Charges per sale returned, so broad searches cost more |
+| [eBay Product Research](https://www.ebay.com/help/selling/selling-tools/terapeak-research?id=4853) | Free to sellers | None | eBay's own tool, up to 3 years. You look things up by hand; it cannot plug in here |
+
+Reviewing 100 lots with two searches each takes 200 searches. **Test on a free allowance first, then expect about $10 a
+month.**
+
+None of the three paid services claims a licence from eBay. eBay's terms bar scraping, so a service could stop working
+without notice. Pay monthly, not yearly.
+
+To plug one in, copy `servers/example_prices.py` and use the commented `ebay_sold` block in `connectors.toml`.

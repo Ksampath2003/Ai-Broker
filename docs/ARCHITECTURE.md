@@ -14,6 +14,7 @@ flowchart TD
     end
     C --> D
     E --> F["Report<br/>buy below this price, and why"]
+    F --> G["Simulation (code)<br/>what it would buy with your budget"]
 ```
 
 ## The parts
@@ -26,6 +27,7 @@ flowchart TD
 | Skeptic | Facts and prices | Prices to reject, risks, how much to cut | `broker/agents/skeptic.py` |
 | Decision | All of the above | Verdict and highest bid | `broker/money.py` |
 | Report | The whole record | The explanation you read | `broker/report.py` |
+| Simulation | Saved reviews and your budget | What it would have bought, and why. Spends nothing | `broker/simulate.py` |
 
 `broker/pipeline.py` runs them in this order. `broker/models.py` defines what each one hands to the next.
 
@@ -45,11 +47,12 @@ These all run today with a default or a gap. Work from the top, because the firs
 | # | What to complete | Where | You know it works when |
 |---|---|---|---|
 | 1 | Add your API keys: PCGS, MetalCharts, Metal Sentinel | Copy `.env.example` to `.env` | `broker connectors` no longer says a tool is off, and `find` lists your metal feed |
-| 2 | Add a source of eBay sold prices | Copy `connectors/servers/example_prices.py`, then add a block to `connectors/connectors.toml` | `broker connectors` says it is ready |
-| 3 | Set your profit target, and replace each guess marked ASSUMPTION | `config.toml` | No ASSUMPTION is left |
-| 4 | Choose which items to look at first | `score()` in `broker/screen.py` | `find` starts with items you would really buy |
-| 5 | Teach the agents what you know, such as brands to avoid | The `SYSTEM` text at the top of each file in `broker/agents/` | The reports raise the points you would raise |
-| 6 | Run the experiments, once the keys are in | `experiments/run.py` | See [the results so far](EXPERIMENTS.md) |
+| 2 | Add a source of [eBay sold prices](../connectors/README.md#ebay-sold-prices) | Copy `connectors/servers/example_prices.py`, then add a block to `connectors/connectors.toml` | `broker connectors` says it is ready |
+| 3 | Read current bids with your account. The tool should be `current_bids(lot_ids)`, returning `lot_id`, `current_bid` and `shipping`. It only reads, and you do the sign-in | A new server in `connectors/servers/`. Until then, use `bids.csv` | `simulate` shows real bids instead of limits |
+| 4 | Replace each guess marked ASSUMPTION | `config.toml` | No ASSUMPTION is left |
+| 5 | Adjust which items come first. Now it is solid metal and bullion coins that fit your budget | `[focus]` in `config.toml`, and `score()` in `broker/screen.py` | `find` starts with items you would really buy |
+| 6 | Teach the agents what you know, such as brands to avoid | The `SYSTEM` text at the top of each file in `broker/agents/` | The reports raise the points you would raise |
+| 7 | Run the experiments, once the keys are in | `experiments/run.py` | See [the results so far](EXPERIMENTS.md) |
 
 Check a server with `.venv/bin/python -m broker connectors`, and check the code with `.venv/bin/python -m pytest -q`.
 Neither uses an agent.
