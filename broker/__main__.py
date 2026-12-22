@@ -13,6 +13,7 @@ from . import config, connectors, report, simulate
 from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
+from .money import most_metal
 from .pipeline import appraise
 from .screen import shortlist
 from .sources.usauctionbrokers import USAuctionBrokers
@@ -47,10 +48,11 @@ def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
     lots, metals = load_lots(), metal_spot()
     spot = metals["usd_per_troy_ounce"]
     print(report.metals_line(metals))
+    budget = cfg.get("simulation", {}).get("budget")
     if bids:
         add_bids(lots, bids)
     chosen = [lot for lot in lots if lot.lot_id in only] if only else shortlist(
-        lots, spot, limit, cfg["focus"]["metal_and_coins_only"])
+        lots, spot, limit, cfg["focus"]["metal_and_coins_only"], most_metal(budget, cfg) if budget else float("inf"))
     mcp = connectors.for_researcher(connectors.load())
 
     def one(lot: Lot):

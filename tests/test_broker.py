@@ -172,7 +172,8 @@ def test_focus_keeps_metal_and_bullion_and_puts_plain_metal_first():
             lot(lot_id="art", title="Signed print", description="Framed", category="Art"),
             lot(lot_id="coin", title="$5 American Gold Eagle", description="BU", category="Coins > Gold"),
             lot(lot_id="nickel", title="Buffalo nickels", description="Assorted", category="Coins")]
-    assert [x.lot_id for x in shortlist(lots, SPOT, 9, focused=True)] == ["plain", "coin", "stones"]
+    assert [x.lot_id for x in shortlist(lots, SPOT, 9, focused=True)] == ["plain", "stones", "coin"]
+    assert [x.lot_id for x in shortlist(lots, SPOT, 9, focused=True, max_metal=1000)] == ["coin"]
 
 
 def test_private_numbers_override_the_public_ones(tmp_path):

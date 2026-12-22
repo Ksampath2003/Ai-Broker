@@ -47,8 +47,11 @@ def score(lot: Lot, spot: dict[str, float], focused: bool = False) -> float:
     return points
 
 
-def shortlist(lots: list[Lot], spot: dict[str, float], limit: int, focused: bool = False) -> list[Lot]:
+def shortlist(lots: list[Lot], spot: dict[str, float], limit: int, focused: bool = False,
+              max_metal: float = float("inf")) -> list[Lot]:
+    """max_metal drops lots holding more metal than your budget could buy at a sensible price."""
     if focused:
         lots = [lot for lot in lots if in_focus(lot, spot)]
+    lots = [lot for lot in lots if rough_metal_value(lot, spot) <= max_metal]
     ranked = sorted(lots, key=lambda lot: score(lot, spot, focused), reverse=True)
     return [lot for lot in ranked if score(lot, spot, focused) > 0][:limit]

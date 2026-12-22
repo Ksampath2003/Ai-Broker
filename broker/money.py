@@ -43,6 +43,11 @@ def total_cost(bid: float, premium_pct: float, shipping: float, cfg: dict) -> fl
     return bid * (1 + premium_pct / 100) * (1 + cfg["costs"]["purchase_tax_rate"]) + shipping
 
 
+def most_metal(budget: float, cfg: dict) -> float:
+    """The largest metal value whose full bid limit would still fit the budget."""
+    return budget * (1 + cfg["target"]["min_roi"]) / cfg["pricing"]["melt_payout"]
+
+
 def max_bid(net: float, premium_pct: float, shipping: float, cfg: dict) -> float:
     """Highest bid that still leaves the target profit after premium, tax and shipping."""
     spend = min(net / (1 + cfg["target"]["min_roi"]), net - cfg["target"]["min_profit"])
