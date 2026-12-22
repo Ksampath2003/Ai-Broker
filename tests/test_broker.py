@@ -92,6 +92,12 @@ def test_invented_links_and_prices_are_dropped():
     assert [c.price_usd for c in kept] == [1250, 99.95] and len(dropped) == 2
 
 
+def test_prices_match_however_the_tool_writes_them():
+    rows = '[{"price_usd": 48.5, "url": "https://e/1"}, {"price_usd": 41.0, "url": "https://e/2"}]'
+    kept, _ = check_comps([comp(48.50), comp(41, url="https://e/2")], rows)
+    assert len(kept) == 2
+
+
 def test_ebay_fees():
     assert ebay_fee(100, "metal_jewelry", 0) == pytest.approx(15.40)
     assert ebay_fee(2000, "watch", 0) == pytest.approx(150 + 65 + 0.40)

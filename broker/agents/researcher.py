@@ -25,13 +25,13 @@ SYSTEM = """You find price evidence for one auction item so a reseller can judge
 def check_comps(comps: list[Comp], tool_text: str) -> tuple[list[Comp], list[str]]:
     """Keeps only comparables whose link and price both really appeared in a tool result."""
     kept, dropped, seen = [], [], set()
-    digits = tool_text.replace(",", "")
+    # Compared as numbers, so a tool's 48.5 matches a reported 48.50.
+    prices = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", tool_text.replace(",", ""))}
     for comp in comps:
-        amount = f"{comp.price_usd:.2f}"
-        amount = amount.removesuffix(".00")
+        amount = f"{comp.price_usd:,.2f}".removesuffix(".00")
         if comp.url not in tool_text:
             dropped.append(f"{comp.title}: link never appeared in a search result")
-        elif not re.search(rf"(?<![\d.]){re.escape(amount)}(?!\d)", digits):
+        elif comp.price_usd not in prices:
             dropped.append(f"{comp.title}: ${amount} never appeared in a search result")
         elif "usauctionbrokers.com" in comp.url:
             dropped.append(f"{comp.title}: from the auction site itself")
