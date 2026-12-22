@@ -18,6 +18,7 @@ A running record of requests and decisions, so nothing depends on chat history. 
 | 2026-12-22 | Run all project threads on Opus 5.6 at extra-high effort | Applies to project threads, not to the agents in this code |
 | 2026-12-22 | Ask questions to make this better | Asked, listed below |
 | 2026-12-22 | Put these free APIs in the MCP: PCGS, eBay Browse, MetalCharts, Metal Sentinel, OpenFacet | [Built](../connectors/README.md). OpenFacet works now, three need keys, and eBay is off until its licence question is settled |
+| 2026-12-22 | Make just a basic architecture for Kavin to complete, starting with only the research and analysis agents, with all files in `~/Developer/Broker` | [Done](ARCHITECTURE.md) |
 
 ## Open questions
 
@@ -38,4 +39,5 @@ Until Kavin answers, the code keeps doing what the "Today" column says.
 
 | Date | Decision |
 |---|---|
+| 2026-12-22 | Start with only the agents that research items and analyze what is good to buy. Kavin completes the rest |
 | 2026-12-22 | Run no more experiments until Kavin has supplied the API keys. Read as PCGS, MetalCharts and Metal Sentinel; eBay waits on permission. Checking that a key works is fine |

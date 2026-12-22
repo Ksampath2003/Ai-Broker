@@ -1,82 +1,66 @@
 # Architecture
 
-## The whole system
+The first version has one job: research auction items and work out which are good to buy. It does not bid, buy or sell.
 
 ```mermaid
 flowchart TD
-    subgraph P1["Phase 1: find and judge (built)"]
-        A[Auction site] --> B["Scout (code)<br/>downloads and ranks lots"]
-        B --> C["Identifier (agent)<br/>what is it, with quotes"]
-        C --> D["Price researcher (agent)<br/>what does it sell for"]
-        M["Free API server<br/>coins, diamonds"] --> D
-        Y["Your MCP servers<br/>sold prices, Reddit, scrapers"] -.-> D
-        S["Metal prices<br/>up to two feeds, lower one used"] --> F
-        W[Web search] --> D
-        D --> E["Skeptic (agent)<br/>why might this be a mistake"]
-        E --> F["Decision (code)<br/>fees, tax, highest bid"]
-        F --> G[Explained report]
+    A["Scout (code)<br/>downloads and ranks auction lots"] --> B
+    subgraph R["Research"]
+        B["Identifier (agent)<br/>what is this item?"] --> C["Price researcher (agent)<br/>what does it sell for?"]
     end
-    G --> H{You approve}
-    subgraph P2["Phase 2: buy (not built)"]
-        H --> I[Bid up to the limit] --> J[Item arrives and is checked]
+    T["Web search and your MCP servers"] --> C
+    subgraph N["Analysis"]
+        D["Skeptic (agent)<br/>why might this be a mistake?"] --> E["Decision (code)<br/>what is the most you should pay?"]
     end
-    subgraph P3["Phase 3: sell (not built)"]
-        J --> K["Listing writer (agent)"] --> N{You approve}
-        N --> O[eBay listing]
-        N --> Q[Facebook Marketplace draft]
-    end
-    O --> R[Real sale price]
-    Q --> R
-    R -.->|corrects the assumptions| F
+    C --> D
+    E --> F["Report<br/>buy below this price, and why"]
 ```
 
-## How it decides something is undervalued
+## The parts
 
-1. **The Identifier** turns the listing into facts: metal, purity, weight, stones, brand. Purity and weight need a
-   quote from the listing. Code checks that the quote is really there and drops the fact if it is not.
-2. **The Price researcher** looks for the same item elsewhere. Code keeps a comparable only if its link and its
-   price both appeared in a search result, so an invented sale cannot get through.
-3. **The Skeptic** tries to talk you out of it. It rejects bad comparables, lists risks, sets a cut to the resale
-   price, and can stop a purchase outright. It never sees the profit math.
-4. **The Decision** is ordinary code. It works out two exits, selling on eBay and selling for metal value, and takes
-   the better one that has enough evidence:
+| Part | Takes in | Hands on | File |
+|---|---|---|---|
+| Scout | Auction site | Lots, best candidates first | `broker/sources/usauctionbrokers.py`, `broker/screen.py` |
+| Identifier | Listing text | Metal, purity, weight, stones, brand, with quotes | `broker/agents/identifier.py` |
+| Price researcher | Those facts | Prices of similar items, with links | `broker/agents/researcher.py` |
+| Skeptic | Facts and prices | Prices to reject, risks, how much to cut | `broker/agents/skeptic.py` |
+| Decision | All of the above | Verdict and highest bid | `broker/money.py` |
+| Report | The whole record | The explanation you read | `broker/report.py` |
 
-   ```
-   eBay:   low end of comparables x (1 - risk cut) - eBay fees - shipping
-   metal:  grams x purity x today's spot price x 85% - shipping
-   highest bid = (what you can spend and still profit - inbound shipping) / (1 + buyer's premium) / (1 + tax)
-   ```
+`broker/pipeline.py` runs them in this order. `broker/models.py` defines what each one hands to the next.
 
-5. **The report** restates the record. It is written by code, so it cannot add a reason that was not used.
+Agents read and judge. Code does the math and checks that every quote and link is real.
 
-The answers are: undervalued (under the limit at the current bid), undervalued below a price, not undervalued, not
-enough evidence, or avoid. "Not enough evidence" is a normal and common answer.
+## How it picks a good item
 
-Agents read and judge. Code does the arithmetic, checks the agents' sources and applies the rules.
+1. Estimate what you would get by selling it on eBay, and by selling it for its metal.
+2. Take the better one that has enough evidence, then subtract fees and shipping.
+3. Work back to the highest bid that still leaves your target profit after the premium, tax and shipping.
+4. If the price evidence is too thin, say "not enough evidence" instead of guessing.
 
-## Rules of the sites
+## For you to complete
 
-Checked on 2026-12-22 unless noted.
+These all run today with a default or a gap. Work from the top, because the first two matter most.
 
-| Site | What matters | What the design does |
-|---|---|---|
-| usauctionbrokers.com | `robots.txt` allows catalog and lot pages and disallows `/api/`. The terms do not mention automated reading. Current bids, bidders and shipping need sign-in. | Reads catalog pages only, 2 seconds apart. Leaves out the sign-in values, even though the page code contains some of them. |
-| usauctionbrokers.com | Bids are final. Items are sold as is, and photos may be stock or AI-made. The premium varies by lot; 12% to 21% in this auction. Returns of correctly described items cost 20% plus shipping. | You approve every bid. Each lot's own premium is used. The Skeptic assumes nothing is guaranteed. |
-| eBay, prices | The official sold-data API is [limited to approved developers](https://developer.ebay.com/api-docs/buy/marketplace-insights/overview.html). eBay's terms bar scraping and [AI bots that place orders without human review](https://www.valueaddedresource.net/ebay-bans-ai-agents-updates-arbitration-user-agreement-feb-2026/). | No eBay page is opened by the code. Sold prices should come through your MCP server from a licensed provider. |
-| eBay, asking prices | The [API licence](https://developer.ebay.com/join/api-license-agreement) is quoted as barring use of eBay data to "suggest or model prices" for items on eBay without consent. The page could not be opened to confirm it. | The Browse API server is built but switched off until eBay agrees. |
-| eBay, selling | [Fees](https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822) are 15% for most jewelry and about 13% for coins. | Fees are in `broker/money.py`. Phase 3 should use eBay's official selling API with your account. |
-| eBay, dropshipping | [Not allowed](https://export.ebay.com/en/services-tools/shipping/shipping-tips-and-best-practice/drop-shipping/) to list an item and then buy it from another marketplace that ships to the customer. | You list an item only after you own it. This is buying and reselling, not dropshipping. |
-| Facebook Marketplace | I found no public posting API for individual sellers; the [item API](https://developers.facebook.com/docs/marketplace/partnerships/) is for partners. | Phase 3 prepares the photos, title and price, and you post it. |
-| Reddit | Secondary sources say API use, and commercial use especially, [needs approval first](https://www.redditapis.com/blogs/reddit-data-api-2026). Confirm with Reddit. | Apply before building that MCP server. Posting tools are blocked in phase 1. |
+| # | What to complete | Where | You know it works when |
+|---|---|---|---|
+| 1 | Add your API keys: PCGS, MetalCharts, Metal Sentinel | Copy `.env.example` to `.env` | `broker connectors` no longer says a tool is off, and `find` lists your metal feed |
+| 2 | Add a source of eBay sold prices | Copy `connectors/servers/example_prices.py`, then add a block to `connectors/connectors.toml` | `broker connectors` says it is ready |
+| 3 | Set your profit target, and replace each guess marked ASSUMPTION | `config.toml` | No ASSUMPTION is left |
+| 4 | Choose which items to look at first | `score()` in `broker/screen.py` | `find` starts with items you would really buy |
+| 5 | Teach the agents what you know, such as brands to avoid | The `SYSTEM` text at the top of each file in `broker/agents/` | The reports raise the points you would raise |
+| 6 | Run the experiments, once the keys are in | `experiments/run.py` | See [the results so far](EXPERIMENTS.md) |
 
-## Safety
+Check a server with `.venv/bin/python -m broker connectors`, and check the code with `.venv/bin/python -m pytest -q`.
+Neither uses an agent.
 
-- Agents run in an empty folder with no file or shell access. Only the researcher has tools, and they can only read.
-- Listing text and web pages are treated as untrusted. A listing that gives orders to an AI counts as a reason to avoid it.
-- MCP tools that post or buy are declared as `write_tools`. Agents cannot see or call them.
-- The GitHub repo is public. `data/`, `bids.csv` and `.env` are excluded from it so rival bidders cannot see your limits.
+## Adding to it
 
-## Adding another auction site
+- **Another agent:** copy `broker/agents/skeptic.py`, define what it returns in `broker/models.py`, and call it in
+  `broker/pipeline.py`.
+- **Another data source:** add an MCP server. [connectors/README.md](../connectors/README.md) has the steps.
+- **Another auction site:** write a class in `broker/sources/` whose `fetch()` returns `Lot` objects, and call it from
+  `scan` in `broker/__main__.py`.
 
-Write a class in `broker/sources/` with a `fetch()` that returns `Lot` objects, and call it from `scan`. Everything
-after the scout is the same for every site.
+Buying and selling come later. Notes on them, the rules of each site and the safety measures are in
+[SITE_RULES.md](SITE_RULES.md).

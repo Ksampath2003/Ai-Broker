@@ -17,7 +17,7 @@ class Lot(BaseModel):
     starting_bid: float | None = None
     end_time: str = ""
     image_url: str | None = None
-    # Filled in only from what you supply (bids.csv), never scraped. See docs/ARCHITECTURE.md.
+    # Filled in only from what you supply (bids.csv), never scraped. See docs/SITE_RULES.md.
     current_bid: float | None = None
     shipping: float | None = None
 

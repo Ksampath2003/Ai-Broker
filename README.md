@@ -4,7 +4,8 @@ Agents that read auction listings, work out what each item would resell for, and
 The first source is [usauctionbrokers.com](https://usauctionbrokers.com/).
 
 **Working now:** finding lots and judging whether they are undervalued.
-**Designed, not built:** bidding, and listing on eBay and Facebook Marketplace. See [the architecture](docs/ARCHITECTURE.md).
+**For you to complete:** the list in [the architecture](docs/ARCHITECTURE.md#for-you-to-complete).
+**Later:** bidding, and listing on eBay and Facebook Marketplace.
 
 ## Run it
 
@@ -28,7 +29,8 @@ it for $571 or less". To compare against real bids, copy them into `bids.csv` wi
 
 | Path | What it is |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The whole system, including the parts not built yet |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The research and analysis agents, and what is left for you to complete |
+| [docs/SITE_RULES.md](docs/SITE_RULES.md) | Rules of each site, safety, and notes on buying and selling later |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What was asked for, what was decided, and open questions |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | What was tested, what it showed, what to try next |
 | [connectors/](connectors/README.md) | The space for your MCP servers |
