@@ -1,0 +1,37 @@
+# Secrets: this repo is public and edits are published automatically
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+service-account*.json
+token.json
+secrets/
+secrets.*
+
+# macOS, editors
+.DS_Store
+.idea/
+.claude/settings.local.json
+
+# Dependencies and build output
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+.next/
+
+# Local data
+*.log
+*.sqlite
+*.sqlite3
+*.db
