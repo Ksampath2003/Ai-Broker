@@ -17,6 +17,7 @@ A running record of requests and decisions, so nothing depends on chat history. 
 | 2026-12-22 | Post items for sale on eBay and Facebook Marketplace automatically | Designed, not built. Facebook has no public posting tool that we found |
 | 2026-12-22 | Run all project threads on Opus 5.6 at extra-high effort | Applies to project threads, not to the agents in this code |
 | 2026-12-22 | Ask questions to make this better | Asked, listed below |
+| 2026-12-22 | Put these free APIs in the MCP: PCGS, eBay Browse, MetalCharts, Metal Sentinel, OpenFacet | [Built](../connectors/README.md). OpenFacet works now, three need keys, and eBay is off until its licence question is settled |
 
 ## Open questions
 

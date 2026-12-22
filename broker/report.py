@@ -52,10 +52,15 @@ def explain(case: Case) -> str:
     return "\n".join(out) + "\n"
 
 
-def summary(cases: list[Case]) -> str:
+def metals_line(metals: dict) -> str:
+    prices = ", ".join(f"{metal} ${price:,.2f}" for metal, price in metals["usd_per_troy_ounce"].items())
+    return " ".join([f"Metal prices per troy ounce: {prices}, from {' and '.join(metals['sources'])}.", *metals["notes"]])
+
+
+def summary(cases: list[Case], metals: dict) -> str:
     order = ["UNDERVALUED", "UNDERVALUED_BELOW", "FAIR_OR_OVERPRICED", "NOT_ENOUGH_EVIDENCE", "AVOID"]
     ranked = sorted(cases, key=lambda c: (order.index(c.decision.verdict), -(c.decision.max_bid or 0)))
-    out = ["# Lots reviewed", "", "| Lot | Item | Verdict | Highest bid | Evidence |", "|---|---|---|---|---|"]
+    out = ["# Lots reviewed", "", metals_line(metals), "", "| Lot | Item | Verdict | Highest bid | Evidence |", "|---|---|---|---|---|"]
     for case in ranked:
         d = case.decision
         bid = f"${d.max_bid:,.0f}" if d.max_bid else "-"

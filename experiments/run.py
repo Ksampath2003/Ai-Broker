@@ -3,6 +3,7 @@
   python experiments/run.py reading   real listings: does the Identifier read them correctly?
   python experiments/run.py traps     planted traps: does the team beat one agent doing everything?
   python experiments/run.py repeat    real lots twice: does it say the same thing again?
+  python experiments/run.py sources   diamond lots with and without the free APIs: do they help?
   python experiments/run.py backtest  prices you paid or saw: were the limits right? (needs data/outcomes.csv)
 
 Each writes full detail to data/experiments/ (private) and prints a summary.
@@ -26,7 +27,8 @@ from broker.__main__ import load_lots  # noqa: E402
 from broker.agents import identifier  # noqa: E402
 from broker.llm import AgentError, ask  # noqa: E402
 from broker.models import Case, Comp, Lot, Research  # noqa: E402
-from broker.money import metal_value, spot_prices  # noqa: E402
+from broker.free_apis import metal_spot  # noqa: E402
+from broker.money import metal_value  # noqa: E402
 from broker.pipeline import appraise  # noqa: E402
 from broker.screen import rough_metal_value, shortlist  # noqa: E402
 
@@ -67,7 +69,7 @@ def close(a, b) -> bool:
 
 def reading() -> None:
     labels = json.loads((HERE / "labels.json").read_text())["lots"]
-    lots, spot = {lot.lot_id: lot for lot in load_lots()}, spot_prices()
+    lots, spot = {lot.lot_id: lot for lot in load_lots()}, metal_spot()["usd_per_troy_ounce"]
 
     def one(lot_id: str) -> dict:
         lot, want = lots[lot_id], labels[lot_id]
@@ -143,15 +145,15 @@ def traps(repeats: int = 2) -> None:
 # ---- repeat --------------------------------------------------------------
 
 def repeat(top: int = 6, others: int = 6) -> None:
-    lots, spot = load_lots(), spot_prices()
+    lots, spot = load_lots(), metal_spot()["usd_per_troy_ounce"]
     chosen = shortlist(lots, spot, top)
     rest = [lot for lot in lots if lot not in chosen]
     chosen += random.Random(1).sample(rest, others)
-    mcp_config, mcp_tools = connectors.for_researcher(connectors.load())
+    mcp = connectors.for_researcher(connectors.load())
 
     def one(job: tuple[Lot, int]) -> dict:
         lot, run = job
-        case = appraise(lot, spot, CFG, mcp_config=mcp_config, mcp_tools=mcp_tools)
+        case = appraise(lot, spot, CFG, mcp=mcp)
         return {"lot_id": lot.lot_id, "run": run, "case": case.model_dump()}
 
     rows = split_errors(in_parallel(one, [(lot, run) for lot in chosen for run in (0, 1)]))
@@ -177,6 +179,35 @@ def repeat(top: int = 6, others: int = 6) -> None:
     print(f"comparables kept by the link check: {comps} ({sold} sold), thrown out: {dropped}; list-price cost ${cost:.2f}")
 
 
+# ---- sources -------------------------------------------------------------
+
+# Lots with a main diamond that is not lab-grown and has a stated weight, color and clarity.
+DIAMOND_LOTS = ["3981216", "3980628", "3981333", "3980636", "3981093", "3980982"]
+
+
+def sources() -> None:
+    lots, spot = {lot.lot_id: lot for lot in load_lots()}, metal_spot()["usd_per_troy_ounce"]
+    mcp = connectors.for_researcher(connectors.load())
+
+    def one(job: tuple[str, bool]) -> dict:
+        lot_id, with_apis = job
+        case = appraise(lots[lot_id], spot, CFG, mcp=mcp if with_apis else None)
+        return {"lot_id": lot_id, "with_apis": with_apis, "case": case.model_dump()}
+
+    chosen = [lot_id for lot_id in DIAMOND_LOTS if lot_id in lots]
+    rows = split_errors(in_parallel(one, [(lot_id, arm) for lot_id in chosen for arm in (False, True)]))
+    save("sources", rows)
+    for row in rows:
+        d, r = row["case"]["decision"], row["case"]["research"]
+        used = [tool for call in row["case"]["calls"] for tool in call["tools"] if tool.startswith("mcp__")]
+        print(row["lot_id"], "with APIs   " if row["with_apis"] else "without APIs", d["verdict"], d["route"], d["max_bid"],
+              [(c["kind"], c["price_usd"], c["same_item"]) for c in r["comps"]], used)
+    for arm in (False, True):
+        group = [row["case"] for row in rows if row["with_apis"] == arm]
+        print(f"{'with' if arm else 'without'} APIs: {sum(bool(c['research']['comps']) for c in group)}/{len(group)} lots got a "
+              f"comparable, list-price cost ${sum(call['cost_usd'] for c in group for call in c['calls']):.2f}")
+
+
 # ---- backtest ------------------------------------------------------------
 
 def backtest() -> None:
@@ -198,7 +229,7 @@ def backtest() -> None:
 
 
 if __name__ == "__main__":
-    choices = {"reading": reading, "traps": traps, "repeat": repeat, "backtest": backtest}
+    choices = {"reading": reading, "traps": traps, "repeat": repeat, "sources": sources, "backtest": backtest}
     if len(sys.argv) != 2 or sys.argv[1] not in choices:
         raise SystemExit(__doc__)
     config.load_env()

@@ -1,10 +1,38 @@
 # Your MCP servers. Add one block per server, then run: python -m broker connectors
 #
-# role        "prices"    tools return a list of sales (format in README.md)
-#             "community" tools return text, such as Reddit threads
-# read_tools  tools the price researcher may call
-# write_tools tools that post, list or buy. Declared so they are visible, never handed to an agent in phase 1.
-# env         names of keys to pass from .env. Never put a key in this file: the repo is public.
+# role         "prices"    tools return a list of sales (format in README.md)
+#              "community" tools return text, such as Reddit threads
+# read_tools   tools the price researcher may call
+# write_tools  tools that post, list or buy. Declared so they are visible, never handed to an agent in phase 1.
+# code_tools   tools the program uses itself. Not handed to an agent.
+# env          names of keys the server cannot run without
+# optional_env names of keys to pass on if you have them
+# tool_env     keys one tool needs. Without them that tool is left out and the rest still work.
+# test         what to send each price tool when checking it. The default is test_query.
+#
+# Keys go in .env. Never put one in this file: the repo is public.
+
+[servers.free_apis]        # PCGS coins, OpenFacet diamonds, metal prices
+enabled = true
+role = "prices"
+command = "python"
+args = ["connectors/servers/free_apis.py"]
+read_tools = ["coin_prices", "diamond_price"]
+code_tools = ["metal_spot"]
+optional_env = ["METALCHARTS_API_KEY", "RAPIDAPI_KEY"]
+tool_env = { coin_prices = ["PCGS_API_TOKEN"] }
+
+[servers.free_apis.test]
+coin_prices = { pcgs_no = "7953", grade = 63 }
+diamond_price = { carat = 1.01, color = "H", clarity = "VS2", origin = "natural" }
+
+[servers.ebay_listings]    # asking prices, not sold prices
+enabled = false            # eBay's API licence restricts this use. Read the note in README.md first.
+role = "prices"
+command = "python"
+args = ["connectors/servers/ebay_listings.py"]
+read_tools = ["search_listings"]
+env = ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"]
 
 [servers.example_prices]
 enabled = false            # returns made-up sales; for testing the plumbing only

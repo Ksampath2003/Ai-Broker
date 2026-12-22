@@ -4,20 +4,11 @@ from __future__ import annotations
 import math
 from statistics import quantiles
 
-import httpx
-
 from .models import Case, Decision
 
 GRAMS_PER_TROY_OUNCE = 31.1035
 GRAMS_PER_CARAT = 0.2
-SYMBOLS = {"gold": "XAU", "silver": "XAG", "platinum": "XPT"}
-
-
-def spot_prices() -> dict[str, float]:
-    """US dollars per troy ounce, from a free public feed."""
-    return {metal: float(httpx.get(f"https://api.gold-api.com/price/{symbol}", timeout=20)
-                         .raise_for_status().json()["price"])
-            for metal, symbol in SYMBOLS.items()}
+PRECIOUS = ("gold", "silver", "platinum")
 
 
 # eBay final value fees for sellers without a store, read from ebay.com/help (id=4822) on 2026-12-22.
@@ -50,7 +41,7 @@ def max_bid(net: float, premium_pct: float, shipping: float, cfg: dict) -> float
 
 def metal_value(case: Case) -> tuple[float | None, str]:
     f = case.facts
-    if f.metal not in SYMBOLS:
+    if f.metal not in PRECIOUS:
         return None, "No precious metal is stated."
     if not f.solid_metal:
         return None, f"The {f.metal} is not solid, so it has no useful metal value."

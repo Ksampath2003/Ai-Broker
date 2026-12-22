@@ -6,6 +6,7 @@ import pytest
 from broker import config, connectors, report
 from broker.agents.identifier import check_quotes
 from broker.agents.researcher import check_comps
+from broker.llm import read_stream
 from broker.models import Case, Comp, Facts, Lot, Quote, Research, Skepticism
 from broker.money import decide, ebay_fee, max_bid
 from broker.sources.usauctionbrokers import parse_lots
@@ -98,6 +99,15 @@ def test_prices_match_however_the_tool_writes_them():
     assert len(kept) == 2
 
 
+def test_status_events_do_not_break_the_reader():
+    events = [{"type": "system", "message": "a plain text status"},
+              {"type": "assistant", "message": {"content": [
+                  {"type": "tool_use", "name": "StructuredOutput", "input": {"comps": [], "notes": "none"}}]}},
+              {"type": "result", "is_error": False}]
+    reply = read_stream("\n".join(map(json.dumps, events)), "", Research)
+    assert reply.value.notes == "none"
+
+
 def test_ebay_fees():
     assert ebay_fee(100, "metal_jewelry", 0) == pytest.approx(15.40)
     assert ebay_fee(2000, "watch", 0) == pytest.approx(150 + 65 + 0.40)
@@ -124,8 +134,8 @@ def test_example_connector_meets_the_contract():
 
 def test_write_tools_never_reach_an_agent():
     server = {"command": "python", "args": [], "read_tools": ["search_posts"], "write_tools": ["create_post"]}
-    _, tools = connectors.for_researcher({"reddit": server})
-    assert tools == ("mcp__reddit__search_posts",)
+    access = connectors.for_researcher({"reddit": server})
+    assert access.tools == ("mcp__reddit__search_posts",) and access.blocked == ("mcp__reddit__create_post",)
 
 
 def test_report_shows_the_reasoning():

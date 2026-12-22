@@ -32,7 +32,7 @@ class Reply:
 
 
 def ask(system: str, prompt: str, shape: type[T], cfg: dict, *, tools: tuple[str, ...] = (),
-        mcp_config: dict | None = None, effort: str = "medium") -> Reply:
+        mcp_config: dict | None = None, blocked: tuple[str, ...] = (), effort: str = "medium") -> Reply:
     builtin = [t for t in tools if not t.startswith("mcp__")]
     command = ["claude", "-p", "--model", cfg["model"]["name"], "--effort", effort,
                "--output-format", "stream-json", "--verbose",
@@ -41,6 +41,8 @@ def ask(system: str, prompt: str, shape: type[T], cfg: dict, *, tools: tuple[str
                "--no-session-persistence"]
     if tools:
         command += ["--allowedTools", ",".join(tools)]
+    if blocked:                 # hides them, so an agent does not even see a tool it may not call
+        command += ["--disallowedTools", ",".join(blocked)]
     with tempfile.TemporaryDirectory() as empty:
         if mcp_config:
             path = f"{empty}/mcp.json"
@@ -65,7 +67,8 @@ def read_stream(stdout: str, stderr: str, shape: type[T]) -> Reply:
             continue
         if event.get("type") == "result":
             result = event
-        content = (event.get("message") or {}).get("content")
+        message = event.get("message")      # plain text on status events, an object on conversation turns
+        content = message.get("content") if isinstance(message, dict) else None
         for block in content if isinstance(content, list) else []:
             if block.get("type") == "tool_use":
                 if block["name"] == "StructuredOutput":
@@ -74,7 +77,8 @@ def read_stream(stdout: str, stderr: str, shape: type[T]) -> Reply:
                     used.append(block["name"])
             elif block.get("type") == "tool_result":
                 body = block.get("content")
-                tool_text.append(body if isinstance(body, str) else json.dumps(body))
+                parts = [body] if isinstance(body, str) else body or []
+                tool_text += [p if isinstance(p, str) else p.get("text") or json.dumps(p) for p in parts]
     if result.get("is_error") or answer is None:
         raise AgentError(str(result.get("result") or stderr or "no answer")[:500])
     try:

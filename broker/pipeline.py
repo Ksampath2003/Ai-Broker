@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from .agents import identifier, researcher, skeptic
+from .connectors import Access
 from .models import Case, Lot, Research
 from .money import decide
 
 
-def appraise(lot: Lot, spot: dict[str, float], cfg: dict, *, mcp_config: dict | None = None,
-             mcp_tools: tuple[str, ...] = (), research: Research | None = None) -> Case:
+def appraise(lot: Lot, spot: dict[str, float], cfg: dict, *, mcp: Access | None = None,
+             research: Research | None = None) -> Case:
     """Pass `research` to skip the web and test the other agents against fixed comparables."""
     case = Case(lot=lot, spot=spot)
 
@@ -18,7 +19,7 @@ def appraise(lot: Lot, spot: dict[str, float], cfg: dict, *, mcp_config: dict | 
     case.facts, case.dropped_facts, reply = identifier.run(lot, cfg)
     log("identifier", reply)
     if research is None:
-        case.research, case.dropped_comps, reply = researcher.run(lot, case.facts, cfg, mcp_config, mcp_tools)
+        case.research, case.dropped_comps, reply = researcher.run(lot, case.facts, cfg, mcp)
         log("researcher", reply)
     else:
         case.research = research

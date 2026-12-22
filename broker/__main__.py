@@ -10,9 +10,9 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config, connectors, report
+from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
-from .money import spot_prices
 from .pipeline import appraise
 from .screen import shortlist
 from .sources.usauctionbrokers import USAuctionBrokers
@@ -44,15 +44,17 @@ def add_bids(lots: list[Lot], path: Path) -> None:
 
 
 def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
-    lots, spot = load_lots(), spot_prices()
+    lots, metals = load_lots(), metal_spot()
+    spot = metals["usd_per_troy_ounce"]
+    print(report.metals_line(metals))
     if bids:
         add_bids(lots, bids)
     chosen = [lot for lot in lots if lot.lot_id in only] if only else shortlist(lots, spot, limit)
-    mcp_config, mcp_tools = connectors.for_researcher(connectors.load())
+    mcp = connectors.for_researcher(connectors.load())
 
     def one(lot: Lot):
         try:
-            case = appraise(lot, spot, cfg, mcp_config=mcp_config, mcp_tools=mcp_tools)
+            case = appraise(lot, spot, cfg, mcp=mcp)
             print(f"{lot.lot_id}  {report.headline(case)}  {lot.title[:60]}", flush=True)
             return case
         except AgentError as error:
@@ -63,7 +65,7 @@ def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
     out = config.DATA / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
     (out / "cases.json").write_text(json.dumps([c.model_dump() for c in cases], indent=1))
-    (out / "report.md").write_text(report.summary(cases))
+    (out / "report.md").write_text(report.summary(cases, metals))
     print(f"\n{len(cases)} of {len(chosen)} lots reviewed. Read {out / 'report.md'}")
 
 
@@ -79,6 +81,9 @@ def check_connectors() -> None:
         print(f"{name}: {'ready' if not problems else 'needs work'}")
         for problem in problems:
             print(f"  - {problem}")
+        for tool in server.get("read_tools", []):
+            if keys := connectors.missing_keys(server, tool):
+                print(f"  - {tool} is off until you add {', '.join(keys)} to .env")
 
 
 def main() -> None:

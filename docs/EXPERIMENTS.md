@@ -61,12 +61,34 @@ lots whose value is in stones, brand or art usually end as "not enough evidence"
 
 It took about a minute and $0.24 at list price per lot.
 
+## 4. Do the free APIs help?
+
+Six real lots whose main diamond is not described as lab-grown, each judged once with the free API server and once
+without. Only OpenFacet could be tested, because the others need a key. `python experiments/run.py sources`
+
+| | Without | With |
+|---|---|---|
+| Lots given a diamond benchmark | 0 of 6 | 4 of 6 |
+| Verdicts that changed | | 0 of 6 |
+| Bid limits that changed | | 0 of 6 |
+| List-price cost | $1.37 | $1.32 |
+
+**OpenFacet changed no verdict.** It gives one retail price, and the rules need a completed sale or three good
+comparables before trusting an eBay price. That rule stays, because how far a used diamond sells below a shop price
+is still a guess here. The benchmark does give the reader and the Skeptic a reference point.
+
+PCGS is more promising because it returns completed auction sales, but its reach is small: 55 of the 812 lots are
+coins, and about six of those are professionally graded.
+
 ## What was fixed
 
 1. The Skeptic let doubts about diamonds cancel the gold value. It now judges the metal separately.
 2. A lot was called overpriced when only its gold had been priced and its 17 carats of diamonds had not. It now says
    there is not enough evidence, and marks limits that count metal only.
 3. A ring's gold was ignored because of stones whose weight was already being subtracted.
+4. An agent tried a tool it was not allowed to use. The block worked, but the notice crashed the run. Agents no
+   longer see blocked tools, and the notice is handled.
+5. An agent could have reported an asking price from an MCP tool as a sale. Code now restores the tool's own label.
 
 ## What to try next
 
