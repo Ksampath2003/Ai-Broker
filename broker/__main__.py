@@ -1,0 +1,105 @@
+"""Command line. Run `python -m broker --help`."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+from . import config, connectors, report
+from .llm import AgentError
+from .models import Lot
+from .money import spot_prices
+from .pipeline import appraise
+from .screen import shortlist
+from .sources.usauctionbrokers import USAuctionBrokers
+
+LOTS = config.DATA / "lots.json"
+
+
+def scan(cfg: dict) -> None:
+    lots = USAuctionBrokers(cfg).fetch()
+    config.DATA.mkdir(exist_ok=True)
+    LOTS.write_text(json.dumps([lot.model_dump() for lot in lots], indent=1))
+    print(f"Saved {len(lots)} open lots to {LOTS}")
+
+
+def load_lots() -> list[Lot]:
+    if not LOTS.exists():
+        raise SystemExit("No lots yet. Run: python -m broker scan")
+    return [Lot.model_validate(row) for row in json.loads(LOTS.read_text())]
+
+
+def add_bids(lots: list[Lot], path: Path) -> None:
+    """bids.csv: lot_id,current_bid,shipping (shipping may be blank)."""
+    with path.open() as handle:
+        rows = {row["lot_id"]: row for row in csv.DictReader(handle)}
+    for lot in lots:
+        if row := rows.get(lot.lot_id):
+            lot.current_bid = float(row["current_bid"])
+            lot.shipping = float(row["shipping"]) if row.get("shipping") else None
+
+
+def find(cfg: dict, limit: int, only: list[str], bids: Path | None) -> None:
+    lots, spot = load_lots(), spot_prices()
+    if bids:
+        add_bids(lots, bids)
+    chosen = [lot for lot in lots if lot.lot_id in only] if only else shortlist(lots, spot, limit)
+    mcp_config, mcp_tools = connectors.for_researcher(connectors.load())
+
+    def one(lot: Lot):
+        try:
+            case = appraise(lot, spot, cfg, mcp_config=mcp_config, mcp_tools=mcp_tools)
+            print(f"{lot.lot_id}  {report.headline(case)}  {lot.title[:60]}", flush=True)
+            return case
+        except AgentError as error:
+            print(f"{lot.lot_id}  failed: {error}", flush=True)
+
+    with ThreadPoolExecutor(4) as pool:
+        cases = [case for case in pool.map(one, chosen) if case]
+    out = config.DATA / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    out.mkdir(parents=True)
+    (out / "cases.json").write_text(json.dumps([c.model_dump() for c in cases], indent=1))
+    (out / "report.md").write_text(report.summary(cases))
+    print(f"\n{len(cases)} of {len(chosen)} lots reviewed. Read {out / 'report.md'}")
+
+
+def check_connectors() -> None:
+    servers = connectors.load()
+    if not servers:
+        print("No connector is enabled in connectors/connectors.toml")
+    for name, server in servers.items():
+        try:
+            problems = asyncio.run(connectors.check(name, server))
+        except Exception as error:  # a broken server must not hide the others
+            problems = [f"could not start: {error}"]
+        print(f"{name}: {'ready' if not problems else 'needs work'}")
+        for problem in problems:
+            print(f"  - {problem}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="broker", description="Find undervalued auction lots and explain why.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("scan", help="download the open lots")
+    f = commands.add_parser("find", help="run the agents and write an explained report")
+    f.add_argument("--limit", type=int, default=10, help="how many of the top-ranked lots to review")
+    f.add_argument("--lot", action="append", default=[], help="review this lot id (repeatable)")
+    f.add_argument("--bids", type=Path, help="CSV of current bids you copied after signing in")
+    commands.add_parser("connectors", help="check your MCP servers")
+    args = parser.parse_args()
+    config.load_env()
+    cfg = config.load()
+    if args.command == "scan":
+        scan(cfg)
+    elif args.command == "find":
+        find(cfg, args.limit, args.lot, args.bids)
+    else:
+        check_connectors()
+
+
+if __name__ == "__main__":
+    main()

@@ -35,3 +35,8 @@ build/
 *.sqlite
 *.sqlite3
 *.db
+
+# Broker: scraped listings, live picks and your bids stay on this Mac.
+# The repo is public; publishing max bids would show rival bidders your limits.
+data/
+bids.csv

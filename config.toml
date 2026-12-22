@@ -1,0 +1,29 @@
+# Every number that shapes a decision lives here, so you can argue with it.
+# "ASSUMPTION" marks a guess that has not been measured yet.
+
+[model]
+name = "claude-opus-5-5"
+timeout_seconds = 420
+
+[source]
+delay_seconds = 2.0        # pause between page requests
+user_agent = "Mozilla/5.0 (compatible; auction-research/0.1)"
+
+[pricing]
+# What a comparable is worth as evidence of a price a buyer would really pay.
+sold_factor = 1.0
+asking_factor = 0.70       # ASSUMPTION: unsold asking prices run high
+retail_factor = 0.35       # ASSUMPTION: used/liquidation vs. new retail
+resale_percentile = 25     # use the low end of the comparables, not the middle
+melt_payout = 0.85         # ASSUMPTION: share of metal value a refiner or buyer pays
+
+[costs]
+purchase_tax_rate = 0.07   # ASSUMPTION: sales tax on your purchase; 0 with a resale certificate
+buyer_tax_rate = 0.07      # ASSUMPTION: eBay charges its fee on the buyer's sales tax too
+inbound_shipping = 40.0    # ASSUMPTION: the site shows real shipping only after sign-in
+outbound_shipping = 12.0   # ASSUMPTION: insured small parcel
+default_premium_pct = 21.0 # used only when a lot does not state its premium
+
+[target]
+min_roi = 0.25             # profit wanted, as a share of everything spent
+min_profit = 30.0          # skip anything that cannot make at least this much

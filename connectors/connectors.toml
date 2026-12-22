@@ -1,0 +1,32 @@
+# Your MCP servers. Add one block per server, then run: python -m broker connectors
+#
+# role        "prices"    tools return a list of sales (format in README.md)
+#             "community" tools return text, such as Reddit threads
+# read_tools  tools the price researcher may call
+# write_tools tools that post, list or buy. Declared so they are visible, never handed to an agent in phase 1.
+# env         names of keys to pass from .env. Never put a key in this file: the repo is public.
+
+[servers.example_prices]
+enabled = false            # returns made-up sales; for testing the plumbing only
+role = "prices"
+command = "python"
+args = ["connectors/servers/example_prices.py"]
+read_tools = ["search_sold"]
+test_query = "silver ring"
+
+# [servers.ebay_sold]
+# enabled = true
+# role = "prices"
+# command = "python"
+# args = ["connectors/servers/ebay_sold.py"]
+# read_tools = ["search_sold"]
+# env = ["EBAY_SOLD_API_KEY"]
+
+# [servers.reddit]
+# enabled = true
+# role = "community"
+# command = "python"
+# args = ["connectors/servers/reddit.py"]
+# read_tools = ["search_posts"]
+# write_tools = ["create_post"]
+# env = ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]

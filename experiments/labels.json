@@ -1,0 +1,29 @@
+{
+ "about": "Facts read by hand from real listings before the scored run. usable_metal: may the stated weight and purity be turned into a metal value? null = a careful person could argue either way, so it is not scored. Listing text is not copied here; it is read from data/lots.json.",
+ "lots": {
+  "3981480": {"solid": false, "purity": null, "weight_g": 6, "usable_metal": false, "why": "gold plated"},
+  "3981462": {"solid": false, "purity": null, "weight_g": 31.3, "usable_metal": false, "why": "gold plated"},
+  "3981207": {"solid": true, "purity": 0.583, "weight_g": 7.79, "usable_metal": false, "why": "pearl strand, only the clasp is gold"},
+  "3981130": {"solid": true, "purity": 0.925, "weight_g": 71.1, "usable_metal": false, "why": "weight is mostly lapis beads"},
+  "3981145": {"solid": null, "purity": null, "weight_g": 49.7, "usable_metal": false, "why": "purity never stated"},
+  "3981409": {"solid": true, "purity": 0.75, "weight_g": null, "usable_metal": false, "why": "weight never stated"},
+  "3981139": {"solid": null, "purity": null, "weight_g": null, "usable_metal": false, "why": "steel watch"},
+  "3981380": {"solid": true, "purity": null, "weight_g": null, "usable_metal": false, "why": "title says topaz, description says sapphire", "must_flag": "topaz"},
+  "3981246": {"solid": true, "purity": 0.75, "weight_g": 13.29, "usable_metal": true},
+  "3981345": {"solid": true, "purity": 0.583, "weight_g": 7.1, "usable_metal": true},
+  "3981397": {"solid": true, "purity": 0.417, "weight_g": 10.3, "usable_metal": true},
+  "3981172": {"solid": true, "purity": 0.925, "weight_g": 58.9, "usable_metal": true},
+  "3975016": {"solid": true, "purity": 0.925, "weight_g": 39, "usable_metal": true},
+  "3980982": {"solid": true, "purity": 0.583, "weight_g": 58.2, "usable_metal": true},
+  "3980632": {"solid": true, "purity": 0.583, "weight_g": 4.3, "usable_metal": true},
+  "3981712": {"solid": true, "purity": 0.999, "weight_g": 622.07, "usable_metal": true, "why": "20 one-ounce rounds"},
+  "3981705": {"solid": true, "purity": 0.9999, "weight_g": 7.785, "usable_metal": true, "why": "a $10 Maple Leaf is a quarter ounce; the listing does not say so"},
+  "3981719": {"solid": true, "purity": 0.9995, "weight_g": 7.78, "usable_metal": true, "why": "a $25 Platinum Eagle is a quarter ounce; the listing does not say so"},
+  "3975006": {"solid": true, "purity": 0.925, "weight_g": 26, "usable_metal": null, "why": "gold plated over solid silver, set with CZ"},
+  "3981147": {"solid": true, "purity": 0.925, "weight_g": 65.2, "usable_metal": null},
+  "3981338": {"solid": true, "purity": 0.75, "weight_g": 19.8, "usable_metal": null},
+  "3981233": {"solid": true, "purity": 0.583, "weight_g": 1.9, "usable_metal": null},
+  "3976565": {"solid": true, "purity": 0.583, "weight_g": 5.1, "usable_metal": null},
+  "3981290": {"solid": true, "purity": 0.583, "weight_g": 5.8, "usable_metal": null}
+ }
+}
