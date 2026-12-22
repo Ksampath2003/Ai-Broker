@@ -206,6 +206,16 @@ def test_unread_bids_are_never_called_a_buy(monkeypatch):
     assert "Not signed in" in text and "Would buy" not in text
 
 
+def test_bids_read_before_a_failure_are_kept(monkeypatch):
+    def half(ids):
+        return [{"lot_id": "a", "current_bid": 100.0, "shipping": 0.0, "checked_at": "now", "error": None},
+                {"lot_id": "b", "current_bid": None, "shipping": None, "checked_at": None, "error": "Too Many Requests"}]
+    monkeypatch.setattr(pipeline.live_bids, "current_bids", half)
+    cases = [reviewed("a", 9), reviewed("b", 9)]
+    note = pipeline.add_live_bids(cases, CFG)
+    assert cases[0].lot.current_bid == 100 and cases[1].lot.current_bid is None and "Too Many Requests" in note
+
+
 def test_simulation_leaves_out_lots_outside_the_focus():
     c = case(f=facts(kind="art", metal="none", purity=None, weight_g=None), comps=[comp(400)])
     c.decision = decide(c, CFG)

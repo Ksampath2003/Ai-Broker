@@ -17,7 +17,10 @@ server = MCPServer("live_bids")
 
 @server.tool()
 def current_bids(lot_ids: list[str]) -> list[dict]:
-    """Current bid and shipping cost in US dollars for up to 20 open lots, with the time each was read."""
+    """Current bid and shipping cost in US dollars for up to 20 open lots, with the time each was read.
+
+    A lot that could not be read has its reason in error. Do not ask again right away if the site is limiting reads.
+    """
     try:
         return live_bids.current_bids(lot_ids)
     except live_bids.BidError as error:

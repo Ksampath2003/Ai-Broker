@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,16 +52,38 @@ def window_open() -> bool:
     return True
 
 
-def page_text(url: str) -> str:
-    """The words a signed-in visitor would see on the page."""
+def load(url: str) -> tuple[str, list[int]]:
+    """The words a signed-in visitor would see on the page, and the error codes the site answered with, if any."""
     if window_open():
         raise BidError("The sign-in window is still open. Quit it with Cmd+Q, then try again.")
-    try:
-        done = subprocess.run(_chrome("--headless=new", "--virtual-time-budget=15000", "--dump-dom", url),
-                              capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired as error:
-        raise BidError(f"{url} took too long to load") from error
-    return visible(done.stdout)
+    # The log has addresses and answer codes. Chrome leaves cookies out of it, and it is deleted right after.
+    with tempfile.TemporaryDirectory() as folder:
+        log = Path(folder) / "net.json"
+        try:
+            done = subprocess.run(_chrome("--headless=new", "--virtual-time-budget=15000", f"--log-net-log={log}",
+                                          "--dump-dom", url), capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired as error:
+            raise BidError(f"{url} took too long to load") from error
+        try:
+            codes = refusals(json.loads(log.read_text()))
+        except (OSError, ValueError):       # no log only means less detail in the error message
+            codes = []
+    return visible(done.stdout), codes
+
+
+def refusals(log: dict) -> list[int]:
+    """Error codes (400 and up) in the site's own answers. Other companies' trackers on the page do not count."""
+    kinds = log["constants"]["logEventTypes"]
+    urls, codes = {}, []
+    for event in log["events"]:
+        params, source = event.get("params") or {}, event["source"]["id"]
+        if event["type"] == kinds["URL_REQUEST_START_JOB"] and "url" in params:
+            urls[source] = params["url"]
+        elif event["type"] == kinds["HTTP_TRANSACTION_READ_RESPONSE_HEADERS"] and params.get("headers"):
+            code = int(params["headers"][0].split()[1])
+            if code >= 400 and urls.get(source, "").startswith(SITE + "/"):
+                codes.append(code)
+    return codes
 
 
 def visible(page: str) -> str:
@@ -68,11 +91,11 @@ def visible(page: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
 
 
-def parse_lot(text: str, lot_id: str) -> dict:
+def parse_lot(text: str, lot_id: str, codes: list[int] = ()) -> dict:
     # Only this lot's own section: the rest of the page advertises other lots.
     section = re.search(rf"Lot # ?{lot_id}\b(.*?)Buyer's Premium", text)
     if not section:
-        raise BidError(f"Lot {lot_id}: the page did not load as expected. The site may be busy or its layout changed.")
+        raise BidError(f"Lot {lot_id}: {why_missing(text, codes)}")
     words = section.group(1)
     if re.search(r"sign in (or register|to (see|view))", words, re.I):
         raise BidError(SIGN_IN)
@@ -85,8 +108,20 @@ def parse_lot(text: str, lot_id: str) -> dict:
             "shipping": float(fee.group(1).replace(",", "")) if fee else 0.0 if "free shipping" in shipping.lower() else None}
 
 
+def why_missing(text: str, codes: list[int]) -> str:
+    if 429 in codes or "too many requests" in text.lower():
+        return "the site is limiting how often it can be read (Too Many Requests). Leave it alone for a while."
+    if codes:
+        return f"the site answered with error {', '.join(str(code) for code in sorted(set(codes)))}."
+    return "the page loaded without the lot's details and the site reported no error. Its layout may have changed."
+
+
 def current_bids(lot_ids: list[str]) -> list[dict]:
-    """One row per lot. current_bid or shipping is None when the page shows no amount."""
+    """One row per lot. current_bid or shipping is None when the page shows no amount.
+
+    The first lot that fails stops the reading, so a site that is refusing is not asked again. Lots already read are
+    kept, and the rest come back with the reason in `error`. If nothing at all was read, this raises BidError.
+    """
     if len(lot_ids) > MAX_LOTS:
         raise BidError(f"Ask for at most {MAX_LOTS} lots at a time, to go easy on the site.")
     saved = config.DATA / "lots.json"
@@ -99,8 +134,15 @@ def current_bids(lot_ids: list[str]) -> list[dict]:
             raise BidError(f"Lot {lot_id} is not on usauctionbrokers.com")
         if number:
             time.sleep(delay)
-        rows.append(parse_lot(page_text(urls[lot_id]), lot_id)
-                    | {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+        try:
+            text, codes = load(urls[lot_id])
+            row = parse_lot(text, lot_id, codes)
+        except BidError as error:
+            if not rows:
+                raise
+            return rows + [{"lot_id": left, "current_bid": None, "shipping": None, "checked_at": None,
+                            "error": str(error)} for left in lot_ids[number:]]
+        rows.append(row | {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "error": None})
     return rows
 
 
