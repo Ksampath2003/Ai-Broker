@@ -1,11 +1,11 @@
-"""The signed-in wording here is a guess from the signed-out page until a real signed-in page has been read."""
+"""The wording matches a real signed-in lot page read on 2026-12-22. The amounts are made up."""
 import pytest
 
 from broker import connectors, live_bids
 
 PAGE = ("<script>var hidden = 999</script><p>Lot # 123</p> Closing: Current Bid: <b>{bid}</b> {button} Lot Details "
-        "Weighs 3 g. Shipping Information {shipping} Bidding Information Starting Bid: $1.00 High Bidder: x "
-        "Buyer's Premium: 17% FEATURED LOTS Current Bid: $5.00")
+        "Weighs 3 g. Shipping Information {shipping} Bidding Information Starting Bid: $1.00 Bid Increment: $50.00 "
+        "Bid Count: 9 High Bidder : x Buyer's Premium : 17% Featured Lots Current Bid: $5.00")
 
 
 def read(**parts):
@@ -13,12 +13,16 @@ def read(**parts):
 
 
 def test_reads_bid_and_shipping():
-    assert read(bid="$1,201", button="PLACE BID", shipping="Estimated: $24.95") == {
-        "lot_id": "123", "current_bid": 1201.0, "shipping": 24.95}
+    assert read(bid="$2,345.00", button="Bid Bid Count: 9 Bid Increment: $50.00", shipping="Estimated Shipping & Handling Fee : $24.95") == {
+        "lot_id": "123", "current_bid": 2345.0, "shipping": 24.95}
+
+
+def test_free_shipping_is_zero():
+    assert read(bid="$80.00", button="Bid", shipping="Estimated Shipping & Handling Fee : Free Shipping!")["shipping"] == 0
 
 
 def test_no_bid_yet_is_not_the_starting_bid_or_another_lots_bid():
-    assert read(bid="-", button="PLACE BID", shipping="Pickup only") == {
+    assert read(bid="-", button="Bid Bid Count: 0 Bid Increment: $50.00", shipping="Pickup only") == {
         "lot_id": "123", "current_bid": None, "shipping": None}
 
 

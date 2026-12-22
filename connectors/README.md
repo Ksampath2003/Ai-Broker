@@ -55,7 +55,7 @@ lot to check that it works. Run the same command again if the tool ever says you
 - **Your sign-in stays on your Mac**, in its own Chrome profile under `~/Library/Application Support/Broker/`. That is
   outside this folder, so it is never published. Delete that folder to remove the sign-in.
 - **The price researcher cannot see bids**, so a bid cannot sway its estimate of what an item is worth.
-- **State on 2026-12-22:** built, and tested signed out only. Reading a real bid waits for the first sign-in.
+- **State on 2026-12-22:** working. It has read real bids and shipping. How a lot with no bids looks is still a guess.
 
 ## Add one
 

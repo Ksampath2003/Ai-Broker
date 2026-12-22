@@ -77,10 +77,12 @@ def parse_lot(text: str, lot_id: str) -> dict:
     if re.search(r"sign in (or register|to (see|view))", words, re.I):
         raise BidError(SIGN_IN)
     bid = re.search(rf"Current Bid ?:? ?{MONEY}", words, re.I)
-    shipping = re.search(rf"Shipping Information.*?{MONEY}.*?Bidding Information", words, re.I)
+    shipping = re.search(r"Shipping Information(.*?)Bidding Information", words, re.I)
+    shipping = shipping.group(1) if shipping else ""
+    fee = re.search(MONEY, shipping)
     return {"lot_id": lot_id,
             "current_bid": float(bid.group(1).replace(",", "")) if bid else None,
-            "shipping": float(shipping.group(1).replace(",", "")) if shipping else None}
+            "shipping": float(fee.group(1).replace(",", "")) if fee else 0.0 if "free shipping" in shipping.lower() else None}
 
 
 def current_bids(lot_ids: list[str]) -> list[dict]:
