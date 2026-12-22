@@ -8,6 +8,7 @@ from .models import Case, Decision, Lot
 
 GRAMS_PER_TROY_OUNCE = 31.1035
 GRAMS_PER_CARAT = 0.2
+PLACES = {"metal": "a gold or silver buyer", "ebay": "eBay", "facebook": "Facebook Marketplace"}
 PRECIOUS = ("gold", "silver", "platinum")
 
 
@@ -108,11 +109,18 @@ def decide(case: Case, cfg: dict) -> Decision:
         steps.append(f"Sell on eBay: ${resale:,.0f} - ${fee:,.0f} fees - ${c['outbound_shipping']:,.0f} shipping "
                      f"= ${net:,.0f} in hand.")
         routes.append((net, "ebay", comp_grade))
+        if f.kind == "coin_bullion":
+            steps.append("Facebook Marketplace is left out: its rules are reported to ban selling coins.")
+        else:
+            local = resale * p["local_factor"]
+            steps.append(f"Sell on Facebook Marketplace: ${resale:,.0f} x {p['local_factor']:.0%} for a local buyer, with "
+                         f"no fee or shipping on pickup = ${local:,.0f} in hand.")
+            routes.append((local, "facebook", comp_grade))
     elif resale:
-        steps.append("Too few good comparables to rely on the eBay price.")
+        steps.append("Too few good comparables to rely on an eBay or Facebook Marketplace price.")
     if metal and s.trust_metal_value:
         net = metal * p["melt_payout"] - c["outbound_shipping"]
-        steps.append(f"Sell for metal: ${metal:,.0f} x {p['melt_payout']:.0%} payout - ${c['outbound_shipping']:,.0f} "
+        steps.append(f"Sell to a gold or silver buyer: ${metal:,.0f} x {p['melt_payout']:.0%} payout - ${c['outbound_shipping']:,.0f} "
                      f"shipping = ${net:,.0f} in hand.")
         routes.append((net, "metal", "strong"))
 
@@ -124,6 +132,8 @@ def decide(case: Case, cfg: dict) -> Decision:
         return Decision(verdict="NOT_ENOUGH_EVIDENCE", evidence="weak", **base)
 
     net, route, evidence = max(routes)
+    base["options"] = {place: round(money, 2) for money, place, _ in routes}
+    steps.append(f"Best place to sell: {PLACES[route]}.")
     premium, shipping = terms(lot, cfg)
     bid = max_bid(net, premium, shipping, cfg)
     t = cfg["target"]
@@ -134,7 +144,7 @@ def decide(case: Case, cfg: dict) -> Decision:
     # floor does not show the lot is overpriced, only that we cannot tell.
     extras = f.stone_origin in ("natural", "lab", "unstated") or bool(f.brand) or f.kind in (
         "gemstone_jewelry", "watch", "designer", "coin_bullion")
-    metal_only = route == "metal" and extras and not any(r[1] == "ebay" for r in routes)
+    metal_only = extras and [r[1] for r in routes] == ["metal"]
     if metal_only:
         steps.append("This limit counts the metal only. Stones, brand and collector value could not be priced, so the "
                      "item may be worth more.")

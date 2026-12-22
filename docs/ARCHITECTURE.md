@@ -1,6 +1,8 @@
 # Architecture
 
-The first version has one job: research auction items and work out which are good to buy. It does not bid, buy or sell.
+This is a research tool. It explains what it would buy if it had money, to make a profit by selling to a gold or
+silver buyer, on eBay, or on Facebook Marketplace. It uses public data and data APIs. It never bids, buys, sells or
+posts.
 
 ```mermaid
 flowchart TD
@@ -27,7 +29,7 @@ flowchart TD
 | Skeptic | Facts and prices | Prices to reject, risks, how much to cut | `broker/agents/skeptic.py` |
 | Decision | All of the above | Verdict and highest bid | `broker/money.py` |
 | Report | The whole record | The explanation you read | `broker/report.py` |
-| Simulation | Saved reviews and your budget | What it would have bought, and why. Spends nothing | `broker/simulate.py` |
+| Simulation | Saved reviews and your budget | What it would buy, why, and where to sell it. Spends nothing | `broker/simulate.py` |
 
 `broker/pipeline.py` runs them in this order. `broker/models.py` defines what each one hands to the next.
 
@@ -35,8 +37,15 @@ Agents read and judge. Code does the math and checks that every quote and link i
 
 ## How it picks a good item
 
-1. Estimate what you would get by selling it on eBay, and by selling it for its metal.
-2. Take the better one that has enough evidence, then subtract fees and shipping.
+1. Estimate what each of the three places to sell would leave in your hand:
+
+   | Where | How it is worked out |
+   |---|---|
+   | Gold or silver buyer | Weight x purity x today's metal price x 85%, minus shipping |
+   | eBay | Low end of similar sales, cut for risk, minus eBay's fees and shipping |
+   | Facebook Marketplace | The eBay price x 75% for a local buyer, with no fee on pickup. Coins are left out |
+
+2. Take the one that leaves the most and has enough evidence. The 85% and 75% are guesses until you have real numbers.
 3. Work back to the highest bid that still leaves your target profit after the premium, tax and shipping.
 4. If the price evidence is too thin, say "not enough evidence" instead of guessing.
 
@@ -65,5 +74,4 @@ Neither uses an agent.
 - **Another auction site:** write a class in `broker/sources/` whose `fetch()` returns `Lot` objects, and call it from
   `scan` in `broker/__main__.py`.
 
-Buying and selling come later. Notes on them, the rules of each site and the safety measures are in
-[SITE_RULES.md](SITE_RULES.md).
+The rules of each site and the safety measures are in [SITE_RULES.md](SITE_RULES.md).

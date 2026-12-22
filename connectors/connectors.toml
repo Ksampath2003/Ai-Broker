@@ -3,7 +3,7 @@
 # role         "prices"    tools return a list of sales (format in README.md)
 #              "community" tools return text, such as Reddit threads
 # read_tools   tools the price researcher may call
-# write_tools  tools that post, list or buy. Declared so they are visible, never handed to an agent in phase 1.
+# write_tools  tools that post, list or buy. Declared so they are visible, never handed to an agent. This is a research tool.
 # code_tools   tools the program uses itself. Not handed to an agent.
 # env          names of keys the server cannot run without
 # optional_env names of keys to pass on if you have them

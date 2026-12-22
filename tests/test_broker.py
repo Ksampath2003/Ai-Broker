@@ -155,6 +155,24 @@ def test_simulation_stays_under_budget_and_explains_every_lot():
     assert "Metal value" in text and "No money was spent" in text
 
 
+def test_every_place_to_sell_is_compared():
+    d = decide(case(comps=[comp(3000)]), CFG)
+    assert set(d.options) == {"metal", "ebay", "facebook"} and d.route == "ebay"
+    assert d.options["facebook"] == pytest.approx(3000 * CFG["pricing"]["local_factor"])
+    assert decide(case(), CFG).options.keys() == {"metal"}
+
+
+def test_coins_are_never_planned_for_facebook():
+    coin = facts(kind="coin_bullion")
+    assert "facebook" not in decide(case(f=coin, comps=[comp(3000)]), CFG).options
+
+
+def test_plain_gold_stays_in_focus_when_ebay_pays_more():
+    c = case(f=facts(weight_g=7), comps=[comp(700)])
+    c.decision = decide(c, CFG)
+    assert c.decision.route == "ebay" and simulate.in_focus(c)
+
+
 def test_simulation_uses_the_real_bid_when_it_is_known():
     [pick], _ = simulate.plan([reviewed("a", 9, current_bid=100)], 1200, CFG)
     assert pick.price == 100 and pick.cost == pytest.approx(100 * 1.21 * 1.07 + 40)

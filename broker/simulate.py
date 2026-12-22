@@ -1,6 +1,7 @@
 """The simulation: which reviewed lots it would have bought with your budget, and why.
 
-Plain code over saved reviews. It uses no agent, places no bid and spends nothing.
+Plain code over saved reviews. It uses no agent, places no bid and spends nothing. The goal it plans for is a profit
+from selling to a gold or silver buyer, on eBay, or on Facebook Marketplace, whichever leaves the most.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 
 from . import config
 from .models import Case
-from .money import terms, total_cost
+from .money import PLACES, decide, terms, total_cost
 from .report import headline
 
 
@@ -22,18 +23,21 @@ class Pick:
     profit: float
 
 
-def latest_reviews() -> list[Case]:
-    """The newest review of each lot."""
+def latest_reviews(cfg: dict) -> list[Case]:
+    """The newest review of each lot, with the math redone so changes to config.toml count."""
     cases = {}
     for file in sorted((config.DATA / "runs").glob("*/cases.json")):
         for row in json.loads(file.read_text()):
             cases[row["lot"]["lot_id"]] = Case.model_validate(row)
+    for case in cases.values():
+        case.decision = decide(case, cfg)
     return list(cases.values())
 
 
 def in_focus(case: Case) -> bool:
     """Solid metal and bullion coins, because their metal value can be worked out."""
-    return case.decision.route == "metal" or case.facts.kind == "coin_bullion"
+    kind = case.facts.kind
+    return kind == "coin_bullion" or (kind in ("metal_jewelry", "gemstone_jewelry") and "metal" in case.decision.options)
 
 
 def plan(cases: list[Case], budget: float, cfg: dict) -> tuple[list[Pick], list[tuple[Case, str]]]:
@@ -67,20 +71,24 @@ def plan(cases: list[Case], budget: float, cfg: dict) -> tuple[list[Pick], list[
 
 def write(chosen: list[Pick], passed: list[tuple[Case, str]], budget: float) -> str:
     spent, profit = sum(p.cost for p in chosen), sum(p.profit for p in chosen)
-    out = ["# Simulation: what it would have bought", "",
+    out = ["# Simulation: what it would buy", "",
            f"No money was spent and no bid was placed. Budget: under ${budget:,.0f} for everything, all costs included.", "",
-           f"**Lots bought: {len(chosen)}. ${spent:,.0f} spent, ${profit:,.0f} expected profit.**", ""]
+           f"**Lots it would buy: {len(chosen)}. ${spent:,.0f} spent, ${profit:,.0f} expected profit.**", ""]
     if any(p.case.lot.current_bid is None for p in chosen):
         out += ["Current bids are unknown, so lots are priced at the bid limit. That is the most it would pay. Someone "
                 "else may bid more, and then it would not buy.", ""]
     for p in chosen:
         case, d = p.case, p.case.decision
-        out += [f"## Buy: {case.lot.title}", "", f"[Lot {case.lot.lot_id}]({case.lot.url}), closes {case.lot.end_time}", "",
+        out += [f"## Would buy: {case.lot.title}", "", f"[Lot {case.lot.lot_id}]({case.lot.url}), closes {case.lot.end_time}", "",
                 f"Bid up to ${d.max_bid:,.0f}. At ${p.price:,.0f} it costs ${p.cost:,.0f} in all and should bring "
-                f"${d.net_after_selling:,.0f} after selling costs, a profit of ${p.profit:,.0f}.", "", "Why:", ""]
+                f"${d.net_after_selling:,.0f} after selling costs, a profit of ${p.profit:,.0f}.", "",
+                "| Where to sell | In hand | Profit |", "|---|---|---|"]
+        out += [f"| {PLACES[place][0].upper() + PLACES[place][1:]} | ${money:,.0f} | ${money - p.cost:,.0f} |" if (money := d.options.get(place))
+                else f"| {PLACES[place][0].upper() + PLACES[place][1:]} | Not enough price evidence, or not allowed | |" for place in PLACES]
+        out += ["", "Why:", ""]
         out += [f"{i}. {step}" for i, step in enumerate(d.steps, 1)]
         out += ["", "What could go wrong:", ""] + [f"- {risk.severity}: {risk.risk}" for risk in case.skeptic.risks] + [""]
-    out += ["## Not bought", "", "| Lot | Item | Why not |", "|---|---|---|"]
+    out += ["## Would not buy", "", "| Lot | Item | Why not |", "|---|---|---|"]
     out += [f"| [{c.lot.lot_id}]({c.lot.url}) | {c.lot.title.replace('|', '/')} | {why} |" for c, why in passed]
     return "\n".join(out) + "\n"
 
@@ -89,7 +97,7 @@ def run(cfg: dict) -> None:
     budget = cfg.get("simulation", {}).get("budget")
     if not budget:
         raise SystemExit("Set your budget in data/private.toml:\n[simulation]\nbudget = 500")
-    cases = latest_reviews()
+    cases = latest_reviews(cfg)
     if not cases:
         raise SystemExit("Nothing reviewed yet. Run: python -m broker find")
     chosen, passed = plan(cases, budget, cfg)

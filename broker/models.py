@@ -107,7 +107,8 @@ class Decision(BaseModel):
     verdict: Verdict
     evidence: Literal["strong", "medium", "weak"]
     max_bid: float | None = None
-    route: Literal["ebay", "metal"] | None = None
+    route: Literal["ebay", "facebook", "metal"] | None = None
+    options: dict[str, float] = {}      # what each place to sell would leave in hand
     resale_price: float | None = None
     net_after_selling: float | None = None
     metal_value: float | None = None
