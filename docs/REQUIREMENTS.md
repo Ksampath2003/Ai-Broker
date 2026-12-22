@@ -19,7 +19,7 @@ A running record of requests and decisions, so nothing depends on chat history. 
 | 2026-12-22 | Ask questions to make this better | Asked, listed below |
 | 2026-12-22 | Put these free APIs in the MCP: PCGS, eBay Browse, MetalCharts, Metal Sentinel, OpenFacet | [Built](../connectors/README.md). OpenFacet works now, three need keys, and eBay is off until its licence question is settled |
 | 2026-12-22 | Simulate: explain which lots it would have bought within a set budget | Built: `python -m broker simulate` |
-| 2026-12-22 | Read current bids through the MCP, using Kavin's account | Waiting for Kavin to sign in, so the signed-in page can be checked |
+| 2026-12-22 | Read current bids through the MCP, using Kavin's account | [Built](../connectors/README.md#current-bids-from-your-account), read-only. Not yet tested on a real bid: that needs Kavin's first sign-in |
 | 2026-12-22 | Explain eBay sold-price services and their cost | [Done](../connectors/README.md#ebay-sold-prices) |
 | 2026-12-22 | Make just a basic architecture for Kavin to complete, starting with only the research and analysis agents, with all files in `~/Developer/Broker` | [Done](ARCHITECTURE.md) |
 

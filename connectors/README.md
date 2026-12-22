@@ -37,6 +37,26 @@ What to know about each:
 "suggest or model prices" for items on eBay without its consent, which is close to what this project does. The page
 could not be opened to confirm the current wording. Ask eBay's developer support before setting `enabled = true`.
 
+## Current bids from your account
+
+The site shows current bids and shipping only to signed-in members. `live_bids` reads them through your account. Sign in
+once:
+
+```bash
+.venv/bin/python -m broker.live_bids
+```
+
+A separate Chrome window opens on the site's login page. Sign in there, then press Cmd+Q in that window. It then reads one
+lot to check that it works. Run the same command again if the tool ever says you are not signed in.
+
+- **Tool:** `current_bids(lot_ids)`, up to 20 lots. Each row has `lot_id`, `current_bid`, `shipping` and `checked_at`. A
+  value is empty when the page shows no amount. It gives an error, never a guess, when you are signed out.
+- **It only reads.** It loads a lot's page and takes the amounts printed on it. It cannot press a button or bid.
+- **Your sign-in stays on your Mac**, in its own Chrome profile under `~/Library/Application Support/Broker/`. That is
+  outside this folder, so it is never published. Delete that folder to remove the sign-in.
+- **The price researcher cannot see bids**, so a bid cannot sway its estimate of what an item is worth.
+- **State on 2026-12-22:** built, and tested signed out only. Reading a real bid waits for the first sign-in.
+
 ## Add one
 
 1. Copy [servers/example_prices.py](servers/example_prices.py) and replace the made-up rows with your provider's data.
