@@ -36,4 +36,6 @@ Until Kavin answers, the code keeps doing what the "Today" column says.
 
 ## Decisions
 
-None yet.
+| Date | Decision |
+|---|---|
+| 2026-12-22 | Run no more experiments until Kavin has supplied the API keys. Read as PCGS, MetalCharts and Metal Sentinel; eBay waits on permission. Checking that a key works is fine |

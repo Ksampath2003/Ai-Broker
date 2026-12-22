@@ -92,6 +92,8 @@ coins, and about six of those are professionally graded.
 
 ## What to try next
 
+**On hold:** Kavin wants no more experiments until the API keys are in `.env`. Experiment 4 ran before that was seen.
+
 1. **Add a sold-price MCP server, then run `repeat` again.** Watch the 4 of 24. If it does not rise a lot, the rest
    does not matter yet.
 2. **Test against real sales.** Put what items really sold for in `data/outcomes.csv` and run
