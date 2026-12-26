@@ -87,9 +87,9 @@ class KBid:
                 lots = parse_list(self._get(f"/auction/search?search=Search&lot_list_format=full"
                                             f"&category_ids={number}&page={page}"), name)
                 new = [lot for lot in lots if lot.lot_id not in found]
-                found.update((lot.lot_id, lot) for lot in new)
-                if len(new) < 50:
+                if not new:
                     break
+                found.update((lot.lot_id, lot) for lot in new)
         return list(found.values())
 
     def add_premiums(self, lots: list[Lot]) -> None:
