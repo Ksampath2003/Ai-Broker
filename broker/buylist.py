@@ -62,7 +62,7 @@ def price(lot: Lot, match: Match, product: dict, spot: dict[str, float], cfg: di
     fee = buyers.FEES["collectible" if match.collectible else match.metal]
     net = round(match.units * bid["price"] * (1 - fee), 2)
     notes = list(match.confirm)
-    if match.collectible and not match.condition and not re.match(r"LP|Cull|Pure", condition):
+    if match.collectible and not match.condition and not any(re.match(r"LP|Cull|Pure", name) for name in product["bids"]):
         notes.append(f"The buyer's lowest bid is for {condition}. If the coin was cleaned or damaged, expect less.")
     if bid["wanted"] is not None and bid["wanted"] < match.units:
         notes.append(f"The buyer's best price is only for {bid['wanted']} today, and this lot is {match.units:g}.")
