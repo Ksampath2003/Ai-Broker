@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from . import config
 from .match import Match, identify
@@ -34,10 +35,17 @@ def remember_prices(spot: dict[str, float]) -> dict[str, dict[str, float]]:
     return days
 
 
+def sale_day(lot: Lot) -> str:
+    """The day the lot closed, on US Eastern time. An evening sale is already the next day in UTC."""
+    if "T" not in lot.end_time:
+        return lot.end_time
+    return datetime.fromisoformat(lot.end_time).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
 def metal_then(days: dict[str, dict[str, float]], day: str, metal: str) -> float | None:
     """The metal price on that day, or on the last day before it with one. Never older than five days."""
-    known = [d for d in sorted(days) if d <= day[:10] and days[d].get(metal)]
-    if not known or (datetime.fromisoformat(day[:10]) - datetime.fromisoformat(known[-1])).days > 5:
+    known = [d for d in sorted(days) if d <= day and days[d].get(metal)]
+    if not known or (datetime.fromisoformat(day) - datetime.fromisoformat(known[-1])).days > 5:
         return None
     return days[known[-1]][metal]
 
@@ -51,10 +59,11 @@ def sales(lots: list[Lot], net_today, days: dict, spot: dict[str, float]) -> lis
     would have paid that day. A share of 1 means there was nothing left for you, even with free shipping."""
     out = []
     for lot, match in matched(lots):
-        net, then = net_today(match), metal_then(days, lot.end_time, match.metal)
+        day = sale_day(lot)
+        net, then = net_today(match), metal_then(days, day, match.metal)
         if not net or not then or lot.premium_pct is None:
             continue
-        paid = lot.current_bid * (1 + lot.premium_pct / 100)
-        out.append({"site": lot.source, "metal": match.metal, "product": match.slug, "day": lot.end_time[:10],
-                    "final": lot.current_bid, "share": round(paid / (net * then / spot[match.metal]), 4)})
+        value = net * then / spot[match.metal]
+        out.append({"site": lot.source, "kind": match.kind, "metal": match.metal, "day": day, "value": round(value, 2),
+                    "share": round(lot.current_bid * (1 + lot.premium_pct / 100) / value, 4)})
     return out

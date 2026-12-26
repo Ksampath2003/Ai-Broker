@@ -22,6 +22,11 @@ class Match:
     collectible: bool = False   # sold as a collectible coin, which costs a higher selling fee
     confirm: list[str] = field(default_factory=list)    # what to settle before buying
 
+    @property
+    def kind(self) -> str:
+        """What it is without the count, such as "Barber quarters". Past sales are compared kind by kind."""
+        return self.what.split("× ")[-1].split(",")[0]
+
 
 @dataclass
 class Skip:
@@ -314,7 +319,9 @@ def silver_coins(title: str, text: str, units: int | None, slab: re.Match | None
             return Skip(f"No dates given, so the {name} may not be silver.")
         if units is None:
             return Skip(f"The number of {name} is not stated.")
-        return Match(FACE_90, "silver", 0.715, units * face, f"{units} × {name}, ${units * face:.2f} face value, 90% silver")
+        worn = ["These coins are usually worn thin, so they hold less silver than their face value suggests. Ask the buyer "
+                "whether it pays its full price for them before you bid."] if name.startswith("Barber") else []
+        return Match(FACE_90, "silver", 0.715, units * face, f"{units} × {name}, ${units * face:.2f} face value, 90% silver", confirm=worn)
     if found := re.search(r"90% silver (?:barber |us )?(half dollars?|halves|quarters?|dimes?)\b", low):
         face = 0.5 if found[1].startswith("hal") else 0.25 if found[1].startswith("q") else 0.10
         if units is None:
