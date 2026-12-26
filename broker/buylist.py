@@ -13,7 +13,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import buyers, config
+from . import buyers, config, live_bids
 from .free_apis import ApiError, get_json, metal_spot
 from .match import Match, Skip, identify
 from .models import Lot
@@ -70,7 +70,7 @@ def price(lot: Lot, match: Match, product: dict, spot: dict[str, float], cfg: di
     if lot.premium_pct is None:
         notes.append(f"The auction's premium could not be read, so {premium:g}% is assumed.")
     return {"id": lot.lot_id, "site": SITES.get(lot.source, lot.source), "url": lot.url, "title": lot.title,
-            "what": match.what, "metal": match.metal, "ends": lot.end_time, "next": lot.next_bid,
+            "what": match.what, "metal": match.metal, "ends": lot.end_time, "next": lot.next_bid, "current": None,
             "opens": lot.starting_bid, "premium": premium, "shipping": shipping_guess(net, cfg),
             "units": match.units, "bid": bid["price"], "condition": condition, "fee": fee, "net": net,
             "product": product["title"], "product_url": product["url"],
@@ -104,6 +104,22 @@ def wanted(lots: list[Lot]) -> list[str]:
     return sorted({match.slug for match in found if isinstance(match, Match)})
 
 
+def add_hidden_bids(result: dict) -> str:
+    """Fills in current bids and shipping for the most valuable usauctionbrokers.com lots, through your own sign-in."""
+    rows = {row["id"]: row for row in result["rows"] if row["site"] == SITES["usauctionbrokers"]}
+    best = sorted(rows, key=lambda lot_id: -rows[lot_id]["net"])[:live_bids.MAX_LOTS]
+    try:
+        seen = live_bids.current_bids(best)
+    except live_bids.BidError as error:
+        return str(error)
+    for bid in seen:
+        rows[bid["lot_id"]]["current"] = bid["current_bid"]
+        if bid["shipping"] is not None:
+            rows[bid["lot_id"]] |= {"shipping": bid["shipping"], "shipping_known": True}
+    read = sum(bid["current_bid"] is not None for bid in seen)
+    return f"Read the current bid on {read} of {len(rows)} usauctionbrokers.com lots, the most valuable first."
+
+
 def metal_prices() -> dict[str, float]:
     """Only used to show how the buyer's price compares with the metal in the item. No limit depends on it."""
     spot = metal_spot()["usd_per_troy_ounce"]
@@ -122,9 +138,10 @@ def run(lots: list[Lot], cfg: dict) -> None:
     now = datetime.now(timezone.utc).isoformat()
     lots = [lot for lot in lots if lot.category.startswith("Coins") and lot.end_time > now] + found
     result = build(lots, buyers.read(wanted(lots), cfg["source"]["user_agent"]), metal_prices(), cfg)
+    print(add_hidden_bids(result))
     page = write(result)
     good = [row for row in result["rows"]
-            if limit(row["net"], row["shipping"], row["premium"], result["tax"], result["target"]) >= (row["next"] or row["opens"] or 0.01)]
+            if limit(row["net"], row["shipping"], row["premium"], result["tax"], result["target"]) >= (row["next"] or row["current"] or row["opens"] or 0.01)]
     print(f"Looked at {len(lots)} lots. {len(result['rows'])} have a buyer, and {len(good)} still leave the "
           f"{result['target']:.1%} target. Open {page}")
 

@@ -34,7 +34,15 @@ budget = 500
 .venv/bin/python -m broker simulate
 ```
 
-Both commands check current bids and shipping through your own signed-in account
+`buylist` needs no agent. It matches open bars and coins on usauctionbrokers.com and K-BID to what a real buyer,
+[Pure](https://www.collectpure.com/order-sheet), is bidding today, and writes `data/buylist.html`: what to buy, the most to bid,
+every cost and why. The profit target can be moved on the page. Run `scan` first.
+
+```bash
+.venv/bin/python -m broker buylist
+```
+
+`find`, `simulate` and `buylist` check current bids and shipping through your own signed-in account
 ([setup](connectors/README.md#current-bids-from-your-account)). Without a sign-in, each result is only a price limit.
 You can also copy bids into `bids.csv` with the columns `lot_id,current_bid,shipping` and give `find` `--bids bids.csv`.
 

@@ -143,3 +143,20 @@ def test_kbid_page():
         "68127-39", "PAMP 5G Gold & Bullion", 41.0, 1042.0, True)
     assert found.end_time == "2027-01-04T15:00+00:00" and found.description == "a fine bar"
     assert closing_time("", now) == "" and parse_premium("<b>Buyer's Premium Cap</b> 15.00% $1,500.00") == 15
+
+
+def test_hidden_bids_fill_in_and_real_shipping_replaces_the_guess(monkeypatch):
+    lots = [lot("1922 Peace Dollar", source="usauctionbrokers", lot_id="7", next_bid=None, starting_bid=1)]
+    result = buylist.build(lots, {slug: product(Cull=30) for slug in buylist.wanted(lots)}, SPOT, CFG)
+    monkeypatch.setattr(buylist.live_bids, "current_bids",
+                        lambda ids: [{"lot_id": "7", "current_bid": 9.0, "shipping": 5.0}])
+    assert "1 of 1" in buylist.add_hidden_bids(result)
+    assert (result["rows"][0]["current"], result["rows"][0]["shipping"]) == (9.0, 5.0)
+
+
+def test_an_expired_sign_in_leaves_the_list_as_it_was(monkeypatch):
+    def refuse(ids):
+        raise buylist.live_bids.BidError("Not signed in")
+    monkeypatch.setattr(buylist.live_bids, "current_bids", refuse)
+    result = {"rows": []}
+    assert buylist.add_hidden_bids(result) == "Not signed in" and result == {"rows": []}

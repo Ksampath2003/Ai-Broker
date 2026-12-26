@@ -104,23 +104,24 @@ const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),whole=n
 const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const link=u=>/^https:\/\//.test(u)?esc(u):'#';
 const shown={known:12,hidden:12};
+const seen=r=>r.next??r.current??null;
 const limit=(r,t)=>Math.max(0,Math.floor((r.net/(1+t)-r.shipping)/((1+r.premium/100)*(1+D.tax))*100)/100);
 function sums(r,t){const bid=limit(r,t),fee=bid*r.premium/100,tax=(bid+fee)*D.tax,cost=bid+fee+tax+r.shipping;return{bid,fee,tax,cost,profit:r.net-cost}}
-function group(rows){const g=new Map;for(const r of rows){const k=[r.site,r.id.includes('-')?r.id.split('-')[0]:'',r.what,r.product_url,r.condition,r.premium].join('|');g.has(k)?g.get(k).push(r):g.set(k,[r])}return[...g.values()]}
+function group(rows){const g=new Map;for(const r of rows){const k=[r.site,r.id.includes('-')?r.id.split('-')[0]:'',r.what,r.product_url,r.condition,r.premium,r.shipping,seen(r)==null].join('|');g.has(k)?g.get(k).push(r):g.set(k,[r])}return[...g.values()]}
 function why(r,s){const each=r.units===1?'this':'these';
  const share=r.metal_value?` That is ${Math.round(r.net/r.metal_value*100)}% of the ${usd(r.metal_value)} of ${r.metal} in it.`:'';
  return `Pure is bidding ${usd(r.bid)}${r.units===1?'':' × '+r.units} for ${each}, or ${usd(r.net)} after its ${+(r.fee*100).toFixed(2)}% fee.${share} At that price, paying ${usd(s.bid)} or less leaves you at least ${usd(s.profit)}.`}
-function card(rows,t){rows=[...rows].sort((a,b)=>(a.next??0)-(b.next??0));const r=rows[0],s=sums(r,t),n=rows.length,ends=rows.map(x=>x.ends).sort()[0];
- const next=r.next!=null?`Next bid ${n>1?'from ':''}${usd(r.next)}`:`Opened at ${usd(r.opens||0)}, current bid hidden`;
+function card(rows,t){rows=[...rows].sort((a,b)=>seen(a)-seen(b));const r=rows[0],s=sums(r,t),n=rows.length,ends=rows.map(x=>x.ends).sort()[0];
+ const next=seen(r)!=null?`${r.next!=null?'Next':'Current'} bid ${n>1?'from ':''}${usd(seen(r))}`:`Opened at ${usd(r.opens||0)}, current bid hidden`;
  return `<article class="lot"><div><h3>${esc(r.what)}${n>1?`, ${n} lots`:''}</h3>
 <p class="where">${esc(r.site)}. ${next}. ${n>1?'First closes':'Closes'} ${when(ends)} Eastern.</p>
 <p>${esc(why(r,s))}</p>${r.notes.map(x=>`<p class="note">${esc(x)}</p>`).join('')}
-${n>1?`<details><summary>See all ${n} lots</summary><ul>${rows.map(x=>`<li><a href="${link(x.url)}">${esc(x.title)}</a><span>${x.next!=null?usd(x.next):'hidden'}</span></li>`).join('')}</ul></details>`:`<p><a href="${link(r.url)}">Open the lot</a>: ${esc(r.title)}</p>`}</div>
-<div><p class="max">Bid up to ${usd(s.bid)}</p><dl class="sums"><dt>Auction premium, ${r.premium}%</dt><dd>${usd(s.fee)}</dd>${s.tax?`<dt>Sales tax</dt><dd>${usd(s.tax)}</dd>`:''}<dt>Shipping, a guess</dt><dd>${usd(r.shipping)}</dd><dt class="t">You spend</dt><dd class="t">${usd(s.cost)}</dd><dt><a href="${link(r.product_url)}">Pure pays</a>${r.condition&&r.condition!=='Pure Qualified'?`, ${esc(r.condition)}`:''}</dt><dd>${usd(r.net)}</dd><dt class="t">You keep</dt><dd class="t">${usd(s.profit)}</dd></dl></div></article>`}
+${n>1?`<details><summary>See all ${n} lots</summary><ul>${rows.map(x=>`<li><a href="${link(x.url)}">${esc(x.title)}</a><span>${seen(x)!=null?usd(seen(x)):'hidden'}</span></li>`).join('')}</ul></details>`:`<p><a href="${link(r.url)}">Open the lot</a>: ${esc(r.title)}</p>`}</div>
+<div><p class="max">Bid up to ${usd(s.bid)}</p><dl class="sums"><dt>Auction premium, ${r.premium}%</dt><dd>${usd(s.fee)}</dd>${s.tax?`<dt>Sales tax</dt><dd>${usd(s.tax)}</dd>`:''}<dt>Shipping${r.shipping_known?'':', a guess'}</dt><dd>${usd(r.shipping)}</dd><dt class="t">You spend</dt><dd class="t">${usd(s.cost)}</dd><dt><a href="${link(r.product_url)}">Pure pays</a>${r.condition&&r.condition!=='Pure Qualified'?`, ${esc(r.condition)}`:''}</dt><dd>${usd(r.net)}</dd><dt class="t">You keep</dt><dd class="t">${usd(s.profit)}</dd></dl></div></article>`}
 function draw(){
  const t=Math.min(60,Math.max(0,parseFloat($('target').value)||0))/100,metal=$('metal').value,cap=parseFloat($('spend').value)||Infinity,now=Date.now();
- const open=D.rows.filter(r=>new Date(r.ends)>now),fits=open.filter(r=>{const b=limit(r,t);return b>0&&b>=(r.next??r.opens??0)});
- const pick=fits.filter(r=>(!metal||r.metal===metal)&&sums(r,t).cost<=cap),known=pick.filter(r=>r.next!=null),hidden=pick.filter(r=>r.next==null);
+ const open=D.rows.filter(r=>new Date(r.ends)>now),fits=open.filter(r=>{const b=limit(r,t);return b>0&&b>=(seen(r)??r.opens??0)});
+ const pick=fits.filter(r=>(!metal||r.metal===metal)&&sums(r,t).cost<=cap),known=pick.filter(r=>seen(r)!=null),hidden=pick.filter(r=>seen(r)==null);
  $('even').textContent=`Pay the limit and you break even if the buyer's price falls ${((1-1/(1+t))*100).toFixed(1)}% before you sell.`;
  const tot=known.reduce((a,r)=>{const s=sums(r,t);return[a[0]+s.cost,a[1]+r.net]},[0,0]);
  $('sum').innerHTML=[[known.length,'lots with a bid under your limit'],[whole(tot[0]),'to win every one of those at its limit'],[whole(tot[1]-tot[0]),'profit if you did'],[hidden.length,'more lots with a hidden bid']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
@@ -128,7 +129,7 @@ function draw(){
   const g=group(rows),total=x=>x.reduce((a,r)=>a+sums(r,t).profit,0),end=x=>x.map(r=>r.ends).sort()[0];
   g.sort($('sort').value==='ends'?(a,b)=>end(a)<end(b)?-1:1:(a,b)=>sums(b[0],t).profit-sums(a[0],t).profit||total(b)-total(a));
   $(id).innerHTML=g.length?g.slice(0,shown[id]).map(x=>card(x,t)).join('')+(g.length>shown[id]?`<button class="more" type="button" data-more="${id}">Show ${g.length-shown[id]} more</button>`:''):`<p class="lead">Nothing ${metal?'in '+metal+' ':''}reaches this target today.${metal==='palladium'&&!D.rows.some(r=>r.metal===metal)?' Neither auction site has a palladium lot open.':''}</p>`}
- const sized=open.filter(r=>r.next!=null&&limit(r,t)>0),soon=sized.filter(r=>new Date(r.ends)-now<2*864e5),late=sized.filter(r=>!soon.includes(r)),under=x=>x.filter(r=>fits.includes(r)).length;
+ const sized=open.filter(r=>seen(r)!=null&&limit(r,t)>0),soon=sized.filter(r=>new Date(r.ends)-now<2*864e5),late=sized.filter(r=>!soon.includes(r)),under=x=>x.filter(r=>fits.includes(r)).length;
  $('pace').textContent=soon.length&&late.length?`Of the ${soon.length} priced lots closing within two days, ${under(soon)||'none'} ${under(soon)>1?'are':'is'} still under the limit. Of the ${late.length} closing later, ${under(late)} are. Those are the ones to watch as they close.`:'';
  const small=open.filter(r=>limit(r,t)<=0).length,high=open.length-fits.length-small,s=Object.entries(D.skipped).map(([k,n])=>`${n} ${k[0].toLowerCase()+k.slice(1)}`).join('. ');
  $('left').textContent=`Left out at this target: ${high} already bid past the limit. ${small} too small to cover shipping on their own. Left out at any target: ${s}. Looked at ${D.looked_at} coin and bar lots in all.`}
