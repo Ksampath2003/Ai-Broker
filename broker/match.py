@@ -34,6 +34,9 @@ NOT_METAL = re.compile(r"\b(?:replica|cop(?:y|ies)|plated|gold[- ]?tone|layered|
 DAMAGED = re.compile(r"\b(?:holed|damaged|bent|off[- ]center|error)\b", re.I)
 MIXED = re.compile(r"\b(?:proof sets?|mint sets?|coin sets?|collection|album|assorted world|foreign|mixed (?:silver|lot)|"
                    r"years of silver)\b", re.I)
+KINDS = [r"eagles?\b", r"morgans?\b", r"peace\b", r"eisenhower|\bike\b", r"hal(?:f|ves)\b", r"quarters?\b", r"dimes?\b", r"nickels?\b",
+         r"cents?\b|penn(?:y|ies)\b"]
+FOREIGN = re.compile(r"\b(?:canad\w*|hungar\w*|mexic\w*|british|great britain|francs?|forint|pesos?|euros?|yuan|austral\w*)\b", re.I)
 SLAB = re.compile(r"\b(NGC|PCGS)\b(?:.{0,40}?\b(MS|PR|PF|AU|XF|EF|VF)[ -]?(\d\d))?", re.I)
 OTHER_SLAB = re.compile(r"\b(?:ANACS|IGC|ICG|SEGS|National Numismatic Certification|NNC)\b", re.I)
 NUMBERS = {"pair": 2, "two": 2, "three": 3, "trio": 3, "four": 4, "five": 5, "six": 6, "ten": 10}
@@ -262,6 +265,10 @@ def gold_coins(title: str, units: int | None, slab: re.Match | None) -> Match | 
 
 def silver_coins(title: str, text: str, units: int | None, slab: re.Match | None, grade: str) -> Match | Skip | None:
     low, dates = title.lower(), years(title)
+    if sum(bool(re.search(kind, low)) for kind in KINDS) > 1 and not re.search(r"mixed denominations", low):
+        return Skip("More than one kind of coin, so there is no single product to price.")
+    if FOREIGN.search(low):
+        return Skip("A foreign coin the buyer has no listed price for.")
     if re.search(r"silver eagle|american eagle.{0,30}silver|eagle silver dollar|american eagle silver", low):
         if units is None:
             return Skip("The number of Silver Eagles is not clear.")
@@ -314,6 +321,8 @@ def silver_coins(title: str, text: str, units: int | None, slab: re.Match | None
             return Skip("The number of silver coins is not stated.")
         return Match(FACE_90, "silver", 0.715, units * face, f"{units} × 90% silver {found[1]}, ${units * face:.2f} face value")
     if re.search(r"commem|olympic|constitution|korean war|uso|star-spangled|infantry|marshal|boy scouts|statue of liberty", low) and re.search(r"silver dollar|commem", low):
+        if "silver dollar" not in low:
+            return Skip("A commemorative that is not clearly a silver dollar.")
         if "half" in low:
             return Skip("Includes a half dollar, so it does not match the silver dollar product.")
         if units is None or not dates or not all(1983 <= y <= 2018 for y in dates):
