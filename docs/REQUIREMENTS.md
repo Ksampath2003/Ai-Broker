@@ -44,3 +44,6 @@ A running record of requests and decisions, so nothing depends on chat history. 
 | 2026-12-22 | The agents in this code run on Opus 5.6 |
 | 2026-12-22 | Start with only the agents that research items and analyze what is good to buy. Kavin completes the rest |
 | 2026-12-22 | Run no more experiments until Kavin has supplied the API keys. Read as PCGS, MetalCharts and Metal Sentinel; eBay waits on permission. Checking that a key works is fine |
+| 2026-12-26 | Only bars and coins, only in the USA, and only lots that ship. Gold, silver, platinum and palladium |
+| 2026-12-26 | The profit target is now 7.5% after all costs and can be changed on the page that `buylist` writes. That page ignores the $30 minimum |
+| 2026-12-26 | `buylist` prices each lot at what one real buyer is bidding today. It is still a simulation |

@@ -22,7 +22,7 @@ melt_payout = 0.85         # ASSUMPTION: share of metal value a refiner or buyer
 local_factor = 0.75        # ASSUMPTION: a local Facebook Marketplace buyer pays less than an eBay buyer
 
 [costs]
-purchase_tax_rate = 0.0    # Pennsylvania does not tax investment bullion and coins (REV-717, 02-26). Jewelry is taxed
+purchase_tax_rate = 0.0    # many states do not tax investment bullion and coins. Set yours if it does. Jewelry is usually taxed
 buyer_tax_rate = 0.07      # ASSUMPTION: eBay charges its fee on the buyer's sales tax too
 inbound_shipping = 40.0    # ASSUMPTION: the site shows real shipping only after sign-in
 parcel = 12.0              # ASSUMPTION: handling and postage for one small lot, used by the buying simulation

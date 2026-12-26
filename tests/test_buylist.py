@@ -91,7 +91,7 @@ def test_too_few_wanted_is_said_out_loud():
     assert "only for 5" in buylist.price(lot("x"), match, product(Any=42), SPOT, CFG)["notes"][0]
 
 
-def test_the_page_opens_at_seven_and_a_half_percent_with_no_pennsylvania_tax():
+def test_the_page_opens_at_seven_and_a_half_percent_with_no_sales_tax():
     result = buylist.build([], {}, SPOT, CFG)
     assert result["target"] == 0.075 and result["tax"] == 0
 

@@ -91,7 +91,7 @@ footer{padding-block:44px 60px;color:var(--soft);font-size:15px}
 
 <section><h2>What the limits assume</h2><div class="two">
 <p><b>Shipping is a guess.</b> Neither site gives it before the sale. I used $12 a lot plus 1% for insurance. Sellers often combine lots into one parcel, which would raise your limits.</p>
-<p><b>No sales tax.</b> Pennsylvania lists investment bullion and coins as not taxable. An auction's checkout may still add tax, so check the first invoice.</p>
+<p id="tax"></p>
 <p><b>Loose coins are priced low.</b> A coin with no grade gets the buyer's lowest price, whatever the listing says about its condition.</p>
 <p><b>The item is real.</b> The buyer pays nothing for a fake. Look at the photos and the seller's return terms before you bid.</p>
 </div></section>
@@ -133,6 +133,7 @@ function draw(){
  $('pace').textContent=soon.length&&late.length?`Of the ${soon.length} priced lots closing within two days, ${under(soon)||'none'} ${under(soon)>1?'are':'is'} still under the limit. Of the ${late.length} closing later, ${under(late)} are. Those are the ones to watch as they close.`:'';
  const small=open.filter(r=>limit(r,t)<=0).length,high=open.length-fits.length-small,s=Object.entries(D.skipped).map(([k,n])=>`${n} ${k[0].toLowerCase()+k.slice(1)}`).join('. ');
  $('left').textContent=`Left out at this target: ${high} already bid past the limit. ${small} too small to cover shipping on their own. Left out at any target: ${s}. Looked at ${D.looked_at} coin and bar lots in all.`}
+$('tax').innerHTML=`<b>${D.tax?`Sales tax of ${+(D.tax*100).toFixed(2)}%.`:'No sales tax.'}</b> ${esc(D.tax_note||'')} An auction\'s checkout may charge something else, so check the first invoice.`;
 $('read').textContent=`Bids and prices read ${when(D.read_at)} Eastern. They change all day, so check both before you bid.`;
 const F=['target','spend','metal','sort'],state=()=>Object.fromEntries(F.map(i=>[i,$(i).value]));
 const keep=()=>{try{localStorage.setItem('buylist',JSON.stringify(state()))}catch{}};

@@ -93,7 +93,7 @@ def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cf
         except buyers.PriceError:
             skipped["The buyer has no bid for it today"] += 1
     return {"read_at": datetime.now(timezone.utc).isoformat(timespec="minutes"), "target": cfg["target"]["min_roi"],
-            "tax": cfg["costs"]["purchase_tax_rate"], "spot": spot, "looked_at": len(lots),
+            "tax": cfg["costs"]["purchase_tax_rate"], "tax_note": cfg["costs"].get("tax_note", ""), "spot": spot, "looked_at": len(lots),
             "sites": dict(Counter(SITES.get(lot.source, lot.source) for lot in lots)),
             "skipped": dict(skipped), "rows": rows}
 
