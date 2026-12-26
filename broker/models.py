@@ -17,9 +17,12 @@ class Lot(BaseModel):
     starting_bid: float | None = None
     end_time: str = ""
     image_url: str | None = None
-    # From your signed-in account (live_bids.py) or bids.csv. The scout never fills these in, and agents never see them.
+    # From your signed-in account (live_bids.py), bids.csv, or a site that shows its bids to everyone, such as K-BID.
+    # The usauctionbrokers.com scout never fills these in, and agents never see them.
     current_bid: float | None = None
     shipping: float | None = None
+    next_bid: float | None = None       # the lowest bid the site would take now
+    ships: bool | None = None           # None when the site does not say
 
     @property
     def text(self) -> str:
