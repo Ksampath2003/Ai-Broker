@@ -1,1 +1,145 @@
-<script>const D=/*DATA*/null</script>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>What metal to buy</title>
+<meta name="claude:search" content="A buying simulation for gold, silver, platinum and palladium bars and coins at US online auctions. Set a profit target and it lists each lot worth a bid, the most to bid, every cost, what a real buyer pays today and why. White page with one yellow control. Also called a bid limit calculator, bullion arbitrage list or deal finder.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f4f4f1);--soft:light-dark(#55554f,#b5b5ae);--plane:light-dark(#d8d8d4,#33332f);--line:light-dark(#111,#77776f);--hi:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,section,footer{padding:0 max(20px,calc((100vw - 1160px)/2))}
+h1,h2,h3,p,dl,dd,ol{margin:0}h1,h2,h3{font-weight:500;line-height:1.1;letter-spacing:-.01em}
+h1{font-size:clamp(30px,5vw,44px);max-width:18ch}h2{font-size:clamp(24px,3.4vw,32px);max-width:26ch}h3{font-size:19px;line-height:1.25}
+a{color:inherit;text-underline-offset:3px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);padding-right:0}
+.say{padding:40px 32px 36px 0;display:grid;gap:14px;align-content:space-between}
+.say p{color:var(--soft);max-width:44ch}
+.dial{background:var(--hi);color:#111;padding:36px max(20px,calc((100vw - 1160px)/2)) 32px 32px;display:grid;gap:10px}
+.dial label{font-weight:500;font-size:18px}
+.num{display:flex;align-items:baseline;font-size:clamp(76px,13vw,136px);line-height:.95;font-weight:500;letter-spacing:-.04em}
+.num input{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;border-bottom:3px solid #111;border-radius:0;width:2.35em;padding:0;appearance:textfield;-moz-appearance:textfield}
+.num input::-webkit-inner-spin-button{display:none;-webkit-appearance:none}
+input[type=range]{width:100%;height:44px;accent-color:#111;margin:0}
+.sum{background:var(--plane);padding-block:26px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.sum b{display:block;font-size:clamp(26px,3.6vw,40px);font-weight:500;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sum span{font-size:15px}
+section{padding-block:44px 0}
+.lead{max-width:68ch;margin-top:12px}
+.tools{display:flex;flex-wrap:wrap;gap:16px 24px;margin:22px 0 8px;align-items:end}
+.tools label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+select,.tools input{font:inherit;font-size:16px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:var(--bg);color:var(--ink);min-width:150px}
+:focus-visible{outline:3px solid light-dark(#111,#ffe600);outline-offset:2px}.dial :focus-visible{outline-color:#111}
+.lot{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:10px 40px;padding:24px 0;border-top:1px solid var(--line)}
+.lot>div{display:grid;gap:8px;align-content:start}
+.where{font-size:15px;color:var(--soft)}
+.max{font-size:32px;font-weight:500;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;font-size:15px;font-variant-numeric:tabular-nums}
+.sums dd{text-align:right}.sums .t{font-weight:700;border-top:1px solid var(--line);padding-top:3px;margin-top:3px}
+.note{background:var(--plane);padding:8px 12px;font-size:15px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+details ul{margin:0;padding:0;list-style:none;font-size:15px}details li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-top:1px solid var(--plane)}
+.more{font:inherit;font-weight:500;height:48px;padding:0 24px;background:var(--ink);color:var(--bg);border:0;margin-top:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:22px;font-size:15px}th{text-align:left;font-weight:700}th,td{padding:12px 20px 12px 0;vertical-align:top;border-top:1px solid var(--line)}thead th{border-top:0}
+.steps{margin-top:20px;padding:0;list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.steps li{background:var(--plane);padding:16px}.steps b{display:block;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 48px;margin-top:20px}.two p{max-width:56ch}
+footer{padding-block:44px 60px;color:var(--soft);font-size:15px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr);padding-inline:0}.say{padding:28px 20px 24px}.dial{padding:24px 20px 20px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.lot,.two,.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="top">
+<div class="say"><h1>What to buy, and the most to bid</h1>
+<p>A simulation of buying gold, silver, platinum and palladium at US auctions that ship, and selling to a buyer who posts prices all day. Nothing here bids, buys or sells.</p>
+<p id="read"></p></div>
+<div class="dial"><label for="target">Profit target, as a share of everything you spend</label>
+<div class="num"><input id="target" type="number" inputmode="decimal" min="0" max="60" step="0.5"><span aria-hidden="true">%</span></div>
+<input id="slide" type="range" min="0" max="40" step="0.5" aria-label="Profit target">
+<p id="even"></p></div>
+</header>
+
+<section class="sum" aria-live="polite" id="sum" style="padding-block:26px"></section>
+
+<section><h2>Bid shown, and still under your limit</h2>
+<p class="lead">Each limit already covers the auction's premium, shipping and the selling fee. Most of these auctions have days to run, and bids usually climb near the end. Expect to lose many of them. Stop at the limit.</p>
+<div class="tools">
+<label for="metal">Metal<select id="metal"><option value="">All metals</option><option value="gold">Gold</option><option value="silver">Silver</option><option value="platinum">Platinum</option><option value="palladium">Palladium</option></select></label>
+<label for="sort">Order<select id="sort"><option value="profit">Most profit first</option><option value="ends">Closing first</option></select></label>
+<label for="spend">Most to spend on one lot<input id="spend" type="number" inputmode="decimal" min="0" step="50" placeholder="No limit"></label></div>
+<div id="known"></div></section>
+
+<section><h2>Sign in to see the bid first</h2>
+<p class="lead">usauctionbrokers.com shows bids only to signed-in members, and the last sign-in has run out. The limits are right, but the bid may already be past them.</p>
+<div id="hidden"></div></section>
+
+<section id="buyers"><h2>No buyer can lock in the profit before you hold the item</h2>
+<p class="lead">I checked seven US buyers that take metal from private sellers by mail. All of them set the price when you agree to sell, then want the parcel within days. An auction can take weeks to deliver, so agreeing early risks a penalty. Your protection is the margin, not a guarantee.</p>
+<table class="stack"><thead><tr><th>Buyer</th><th>When the price locks</th><th>Smallest sale</th><th>If you are late or back out</th></tr></thead><tbody>
+<tr><td><a href="https://www.collectpure.com/order-sheet">Pure</a>, used for every price here</td><td>When Pure confirms your sale online. Ship within 3 business days, label free.</td><td>None</td><td>$50 or 3%, whichever is more, plus any drop in the metal</td></tr>
+<tr><td>Monument Metals, Frederick, Maryland</td><td>By phone in business hours, with a card on file</td><td>None</td><td>$25 plus any drop</td></tr>
+<tr><td>Hero Bullion</td><td>By phone on weekdays. Must arrive within 5 business days.</td><td>$1,000 in its terms, $5,000 on its sell page</td><td>$50 plus any drop</td></tr>
+<tr><td>JM Bullion</td><td>Online at any hour</td><td>$1,000</td><td>Not confirmed</td></tr>
+<tr><td>SD Bullion</td><td>By phone</td><td>Sources disagree</td><td>5% plus any drop</td></tr>
+<tr><td>APMEX</td><td>By phone</td><td>$1,000, from a search result</td><td>Not confirmed</td></tr>
+<tr><td>Money Metals</td><td>By phone</td><td>None found, from a search result</td><td>Sales cannot be cancelled</td></tr>
+</tbody></table>
+<ol class="steps"><li><b>Win the lot</b>At or under the limit.</li><li><b>Wait for it</b>The price is still moving, so this is the risky part.</li><li><b>Check it</b>Confirm it is real and matches the listing.</li><li><b>Sell to Pure</b>Accept its bid that minute. The price is now fixed.</li><li><b>Ship and get paid</b>About 1 to 3 business days after Pure checks it.</li></ol></section>
+
+<section><h2>What the limits assume</h2><div class="two">
+<p><b>Shipping is a guess.</b> Neither site gives it before the sale. I used $12 a lot plus 1% for insurance. Sellers often combine lots into one parcel, which would raise your limits.</p>
+<p><b>No sales tax.</b> Pennsylvania lists investment bullion and coins as not taxable. An auction's checkout may still add tax, so check the first invoice.</p>
+<p><b>Loose coins are priced low.</b> A coin with no grade gets the buyer's lowest price, whatever the listing says about its condition.</p>
+<p><b>The item is real.</b> The buyer pays nothing for a fake. Look at the photos and the seller's return terms before you bid.</p>
+</div></section>
+<footer id="left"></footer>
+
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),whole=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const link=u=>/^https:\/\//.test(u)?esc(u):'#';
+const shown={known:12,hidden:12};
+const limit=(r,t)=>Math.max(0,Math.floor((r.net/(1+t)-r.shipping)/((1+r.premium/100)*(1+D.tax))*100)/100);
+function sums(r,t){const bid=limit(r,t),fee=bid*r.premium/100,tax=(bid+fee)*D.tax,cost=bid+fee+tax+r.shipping;return{bid,fee,tax,cost,profit:r.net-cost}}
+function group(rows){const g=new Map;for(const r of rows){const k=[r.site,r.id.includes('-')?r.id.split('-')[0]:'',r.what,r.product_url,r.condition,r.premium].join('|');g.has(k)?g.get(k).push(r):g.set(k,[r])}return[...g.values()]}
+function why(r,s){const each=r.units===1?'this':'these';
+ const share=r.metal_value?` That is ${Math.round(r.net/r.metal_value*100)}% of the ${usd(r.metal_value)} of ${r.metal} in it.`:'';
+ return `Pure is bidding ${usd(r.bid)}${r.units===1?'':' × '+r.units} for ${each}, or ${usd(r.net)} after its ${+(r.fee*100).toFixed(2)}% fee.${share} Paying ${usd(s.bid)} or less leaves you at least ${usd(s.profit)}.`}
+function card(rows,t){rows=[...rows].sort((a,b)=>(a.next??0)-(b.next??0));const r=rows[0],s=sums(r,t),n=rows.length,ends=rows.map(x=>x.ends).sort()[0];
+ const next=r.next!=null?`Next bid ${n>1?'from ':''}${usd(r.next)}`:`Opened at ${usd(r.opens||0)}, current bid hidden`;
+ return `<article class="lot"><div><h3>${esc(r.what)}${n>1?`, ${n} lots`:''}</h3>
+<p class="where">${esc(r.site)}. ${next}. ${n>1?'First closes':'Closes'} ${when(ends)} Eastern.</p>
+<p>${esc(why(r,s))}</p>${r.notes.map(x=>`<p class="note">${esc(x)}</p>`).join('')}
+${n>1?`<details><summary>See all ${n} lots</summary><ul>${rows.map(x=>`<li><a href="${link(x.url)}">${esc(x.title)}</a><span>${x.next!=null?usd(x.next):'hidden'}</span></li>`).join('')}</ul></details>`:`<p><a href="${link(r.url)}">Open the lot</a>: ${esc(r.title)}</p>`}</div>
+<div><p class="max">Bid up to ${usd(s.bid)}</p><dl class="sums"><dt>Auction premium, ${r.premium}%</dt><dd>${usd(s.fee)}</dd>${s.tax?`<dt>Sales tax</dt><dd>${usd(s.tax)}</dd>`:''}<dt>Shipping, a guess</dt><dd>${usd(r.shipping)}</dd><dt class="t">You spend</dt><dd class="t">${usd(s.cost)}</dd><dt><a href="${link(r.product_url)}">Pure pays</a>${r.condition&&r.condition!=='Pure Qualified'?`, ${esc(r.condition)}`:''}</dt><dd>${usd(r.net)}</dd><dt class="t">You keep</dt><dd class="t">${usd(s.profit)}</dd></dl></div></article>`}
+function draw(){
+ const t=Math.min(60,Math.max(0,parseFloat($('target').value)||0))/100,metal=$('metal').value,cap=parseFloat($('spend').value)||Infinity,now=Date.now();
+ const open=D.rows.filter(r=>new Date(r.ends)>now),fits=open.filter(r=>{const b=limit(r,t);return b>0&&b>=(r.next??r.opens??0)});
+ const pick=fits.filter(r=>(!metal||r.metal===metal)&&sums(r,t).cost<=cap),known=pick.filter(r=>r.next!=null),hidden=pick.filter(r=>r.next==null);
+ $('even').textContent=`Pay the limit and you break even if the buyer's price falls ${((1-1/(1+t))*100).toFixed(1)}% before you sell.`;
+ const tot=known.reduce((a,r)=>{const s=sums(r,t);return[a[0]+s.cost,a[1]+r.net]},[0,0]);
+ $('sum').innerHTML=[[known.length,'lots with a bid under your limit'],[whole(tot[0]),'to win every one of those at its limit'],[whole(tot[1]-tot[0]),'profit if you did'],[hidden.length,'more lots with a hidden bid']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ for(const [id,rows] of [['known',known],['hidden',hidden]]){
+  const g=group(rows),total=x=>x.reduce((a,r)=>a+sums(r,t).profit,0),end=x=>x.map(r=>r.ends).sort()[0];
+  g.sort($('sort').value==='ends'?(a,b)=>end(a)<end(b)?-1:1:(a,b)=>sums(b[0],t).profit-sums(a[0],t).profit||total(b)-total(a));
+  $(id).innerHTML=g.length?g.slice(0,shown[id]).map(x=>card(x,t)).join('')+(g.length>shown[id]?`<button class="more" type="button" data-more="${id}">Show ${g.length-shown[id]} more</button>`:''):`<p class="lead">Nothing ${metal?'in '+metal+' ':''}reaches this target today.${metal==='palladium'&&!D.rows.some(r=>r.metal===metal)?' Neither auction site has a palladium lot open.':''}</p>`}
+ const small=open.filter(r=>limit(r,t)<=0).length,high=open.length-fits.length-small,s=Object.entries(D.skipped).map(([k,n])=>`${n} ${k[0].toLowerCase()+k.slice(1)}`).join('. ');
+ $('left').textContent=`Left out at this target: ${high} already bid past the limit. ${small} too small to cover shipping on their own. Left out at any target: ${s}. Looked at ${D.looked_at} coin and bar lots in all.`}
+$('read').textContent=`Bids and prices read ${when(D.read_at)} Eastern. They change all day, so check both before you bid.`;
+const F=['target','spend','metal','sort'],state=()=>Object.fromEntries(F.map(i=>[i,$(i).value]));
+const keep=()=>{try{localStorage.setItem('buylist',JSON.stringify(state()))}catch{}};
+function start(kept){let saved={};try{saved=JSON.parse(localStorage.getItem('buylist')||'{}')}catch{}
+ saved={target:+(D.target*100).toFixed(2),...saved,...kept};
+ for(const i of F)if(saved[i]!=null)$(i).value=saved[i];
+ $('slide').value=$('target').value;draw()}
+$('target').addEventListener('input',()=>{$('slide').value=$('target').value;keep();draw()});
+$('slide').addEventListener('input',()=>{$('target').value=$('slide').value;keep();draw()});
+for(const i of ['metal','sort','spend'])$(i).addEventListener('input',()=>{shown.known=shown.hidden=12;keep();draw()});
+document.addEventListener('click',e=>{const m=e.target.dataset?.more;if(m){shown[m]+=24;draw()}});
+const hot=window.claude?.hot;hot?.snapshot?.(state);
+hot?.ready?hot.ready(d=>start(d??{})):start(hot?.data??{});
+}</script>
+</body></html>
