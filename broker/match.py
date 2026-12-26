@@ -44,10 +44,33 @@ GOLD_BARS = {1: ("1-gram-gold-bar-9999-fine-accredited-brand000095", "1-gram-gol
              5: ("5-gram-gold-bar-9999-fine-accredited-brands-in-carded-assay000097", "5-gram-gold-bar-accredited-brands-uncarded-9999-fine000182"),
              10: ("10-gram-gold-bar-9999-fine-accredited-brands-in-carded-assay000098", None),
              20: ("20-gram-gold-bar-9999-fine-accredited-brands-in-carded-assay000099", None)}
-PLATINUM_BARS = {1: "1-gram-platinum-bar-9995-fine000193", 2.5: "25-gram-platinum-bar-9995-fine-accredited-brands-sealed-in-carded-assay000192",
-                 5: "5-gram-platinum-bar-9995-fine-accredited-brands-sealed-in-carded-assay000191"}
-PALLADIUM_BARS = {1: "1-gram-palladium-bar-9995-fine-accredited-brands-sealed-in-carded-assay000200",
-                  5: "5-gram-palladium-bar-9995-fine-accredited-brands-sealed-in-carded-assay000198"}
+GRAM_BARS = {metal: {size: f"{str(size).replace('.', '')}-gram-{metal}-bar-{rest}" for size, rest in sizes.items()} for metal, sizes in {
+    "platinum": {1: "9995-fine000193", 2.5: "9995-fine-accredited-brands-sealed-in-carded-assay000192",
+                 5: "9995-fine-accredited-brands-sealed-in-carded-assay000191", 10: "9995-uncarded-fine-accredited-brands000190",
+                 20: "9995-fine-accredited-brands-sealed-in-carded-assay000189", 50: "9995-fine-accredited-brands-sealed-in-carded-assay000188",
+                 100: "9995-fine-accredited-brands-sealed-in-carded-assay000187"},
+    "palladium": {1: "9995-fine-accredited-brands-sealed-in-carded-assay000200", 2.5: "9995-fine-accredited-brands-sealed-in-carded-assay000199",
+                  5: "9995-fine-accredited-brands-sealed-in-carded-assay000198", 10: "9995-fine-accredited-brands-sealed-in-carded-assay000197",
+                  20: "9995-fine-accredited-brands-sealed-in-carded-assay000196", 50: "9995-fine-accredited-brands-sealed-in-carded-assay000195",
+                  100: "9995-fine-accredited-brands-sealed-in-carded-assay000194"}}.items()}
+# One-ounce bars from accredited makers: (in a sealed card, loose)
+OUNCE_BARS = {"gold": ("1-oz-gold-bar-9999-fine-sealed-in-carded-assay-accredited-brands-pure-priority0125", "1-oz-gold-bar-accredited-brands-uncarded-9999-fine000177"),
+              "platinum": ("1-oz-Platinum-bar-9995-fine-accredited-brands-in-carded-assay000193", "1-oz-platinum-bar-accredited-brands-uncarded-9999-fine000185"),
+              "palladium": ("1-oz-palladium-bar-9999-fine-accredited-brands000194", None)}
+# Platinum and palladium coins by design and size in ounces
+WHITE_COINS = {
+    ("platinum", "eagle"): {1: "1-oz-american-Platinum-eagle-9995-fine-coin-random-date000219", .5: "12-oz-Platinum-american-eagle-50-9995-coin-random-date000220",
+                            .25: "14-oz-american-Platinum-eagle-25-9995-fine-coin-random-date000221", .1: "110-oz-american-Platinum-eagle-10-9995-fine-coin-random-date000222"},
+    ("platinum", "britannia"): {1: "1-oz-uk-platinum-britannia-9995-fine-coin-random-date000303", .25: "14-oz-uk-platinum-britannia-9995-fine-coin-random-date000305",
+                                .1: "110-oz-uk-platinum-britannia-9995-fine-coin-random-date000306"},
+    ("platinum", "maple"): {1: "1-oz-canadian-Platinum-maple-leaf-9995-fine-random-year000394", .5: "12-oz-canadian-platinum-maple-leaf-sealed-in-plastic-9995-fine-random-date000324",
+                            .25: "14-oz-canadian-platinum-maple-leaf-sealed-in-plastic-9995-fine-random-date000325", .1: "110-oz-canadian-platinum-maple-leaf-sealed-in-plastic-9995-fine-random-date000326"},
+    ("platinum", "koala"): {1: "1-oz-australian-Platinum-koala-9995-fine-random-date000594", .5: "12-oz-australian-Platinum-koala-9995-fine-random-date000595",
+                            .25: "14-oz-australian-Platinum-koala-9995-fine-random-date000596", .1: "110-australian-Platinum-koala-9995-fine-random-date000597"},
+    ("platinum", "philharmonic"): {1: "1-oz-platinum-philharmonic-9995-fine-coin-random-date000085"},
+    ("palladium", "eagle"): {1: "1-oz-american-palladium-eagle-25-9999-fine-random-date000218"},
+    ("palladium", "maple"): {1: "1-oz-canadian-palladium-maple-leaf-9995-fine-random-year000393"}}
+FACES = {"$100": 1, "$50": .5, "$25": .25, "$10": .1}      # American Platinum Eagles
 # US gold coins from before 1933: (raw, NGC, PCGS, fine ounces)
 OLD_GOLD = {
     "2.5 indian": ("25-indian-head-gold-quarter-eagle000113", "25-indian-gold-quarter-eagle-ngc-generic-date000048", "25-indian-gold-quarter-eagle-pcgs-generic-date000047", 0.12094),
@@ -77,7 +100,7 @@ SILVER_90 = [(r"walking liberty (?:silver )?half|walking liberty(?! silver (?:ro
 def count(title: str) -> int | None:
     """How many pieces the title promises. None when it is plural without a number."""
     t = re.sub(r"\b\d+(?:\.\d+)?\s*(?:st|nd|rd|th)\b", " ", title)
-    for pattern in (r"\(\s*(?:lot of )?(\d{1,3})\s*\)", r"\b(?:lot|set|group lot|group|bag|roll|tube|pack) of (\d{1,3})\b",
+    for pattern in (r"^\s*\*\s*(\d{1,3})\s*\*", r"\(\s*(?:lot of )?(\d{1,3})\s*\)", r"\b(?:lot|set|group lot|group|bag|roll|tube|pack) of (\d{1,3})\b",
                     r"^\s*(?:nice |great )?(\d{1,3})\s*[-–x]?\s+(?!(?:oz|ounce|troy|gram|grams|gr|g|kilo|dollar|pesos?|cents?)\b)[A-Za-z(]",
                     r"\b(\d{1,3})\s+(?:coins|pieces|bars|assorted|diff)"):
         if found := re.search(pattern, t, re.I):
@@ -129,7 +152,7 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
     if "golden eagle" in low or "silver bar" in low:
         metal = "silver"
     is_bar = bool(re.search(r"\b(?:bars?|bullion|ingot|rounds?)\b", low)) or (grams(title) and metal)
-    if not is_bar or "coin" in low or "eagle silver dollar" in low or re.search(r"american (?:silver |gold )?(?:eagle|buffalo)", low):
+    if not is_bar or "coin" in low or "dollar" in low or re.search(r"american (?:silver |gold )?(?:eagle|buffalo)", low):
         return None
     if metal is None:
         metal = "silver" if "silver" in text.lower() else None
@@ -159,7 +182,7 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
                 return Skip(f"A {name} without its sealed card, which has no listed price.")
             return Match(carded if sealed else loose, "gold", each, units,
                          f"{units} × {maker[0].upper() if len(maker[0]) < 5 else maker[0].title()} {name}, {'in its sealed card' if sealed else 'priced as loose'}")
-        table = PLATINUM_BARS if metal == "platinum" else PALLADIUM_BARS
+        table = GRAM_BARS[metal]
         if size not in table:
             return Skip(f"No buyer product for a {name}.")
         notes = [] if re.search(r"\b(?:card|carded|assay|sealed)\b", text, re.I) else ["Ask the seller whether it is still in its sealed card. The buyer's price is for a carded bar."]
@@ -168,6 +191,10 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
     if not size:
         return Skip("The size is not stated.")
     ounces = float(size[1]) if "/" not in size[1] else int(size[1].split("/")[0]) / int(size[1].split("/")[1])
+    if metal != "silver" and ounces == 1 and not round_ and maker:
+        sealed = re.search(r"\b(?:card|carded|assay|sealed)\b", text, re.I)
+        carded, loose = OUNCE_BARS[metal]
+        return Match(carded if sealed or not loose else loose, metal, 1, units, f"{units} × {maker[0].title()} 1 oz {metal} bar{'' if sealed or not loose else ', priced as loose'}")
     if metal != "silver":
         return Skip(f"A {ounces:g} oz {metal} {'round' if round_ else 'bar'} with no matching buyer product.")
     brand = "engelhard" if "engelhard" in low else "rcm" if "royal canadian" in low else "perth" if "perth" in low else ""
@@ -194,13 +221,16 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
 
 def gold_coins(title: str, units: int | None, slab: re.Match | None) -> Match | Skip | None:
     low = title.lower()
-    if re.search(r"platinum.{0,20}eagle|eagle.{0,20}platinum", low):
-        sizes = {"$25": ("14-oz-american-Platinum-eagle-25-9995-fine-coin-random-date000221", .25, "1/4 oz"),
-                 "$10": ("110-oz-american-Platinum-eagle-10-9995-fine-coin-random-date000222", .1, "1/10 oz")}
-        for face, (slug, ounces, size) in sizes.items():
-            if face in low or size in low:
-                return Match(slug, "platinum", ounces, units or 1, f"{units or 1} × {size} American Platinum Eagle")
-        return Skip("A Platinum Eagle without a stated size.")
+    for (metal, design), sizes in WHITE_COINS.items():
+        if metal not in low or design not in low or (design == "eagle" and "american" not in low and "pure" not in low):
+            continue
+        size = re.search(r"(?<![\d/.])(1/10|1/4|1/2|1)\s*-?\s*(?:oz|ounce)", low)
+        ounces = (1 / int(size[1][2:]) if "/" in size[1] else 1) if size else next(
+            (ounce for face, ounce in FACES.items() if design == "eagle" and metal == "platinum" and re.search(re.escape(face) + r"\b", low)), None)
+        if ounces not in sizes:
+            return Skip(f"A {metal} coin in a size the buyer has no price for, or with no size stated.")
+        name = {1: "1", .5: "1/2", .25: "1/4", .1: "1/10"}[ounces]
+        return Match(sizes[ounces], metal, ounces, units or 1, f"{units or 1} × {name} oz {design.title()} {metal} coin")
     if "gold" not in low:
         return None
     if re.search(r"american (?:gold )?(?:eagle|buffalo)", low):
@@ -278,6 +308,11 @@ def silver_coins(title: str, text: str, units: int | None, slab: re.Match | None
         if units is None:
             return Skip(f"The number of {name} is not stated.")
         return Match(FACE_90, "silver", 0.715, units * face, f"{units} × {name}, ${units * face:.2f} face value, 90% silver")
+    if found := re.search(r"90% silver (?:barber |us )?(half dollars?|halves|quarters?|dimes?)\b", low):
+        face = 0.5 if found[1].startswith("hal") else 0.25 if found[1].startswith("q") else 0.10
+        if units is None:
+            return Skip("The number of silver coins is not stated.")
+        return Match(FACE_90, "silver", 0.715, units * face, f"{units} × 90% silver {found[1]}, ${units * face:.2f} face value")
     if re.search(r"commem|olympic|constitution|korean war|uso|star-spangled|infantry|marshal|boy scouts|statue of liberty", low) and re.search(r"silver dollar|commem", low):
         if "half" in low:
             return Skip("Includes a half dollar, so it does not match the silver dollar product.")
