@@ -28,9 +28,14 @@ def parse_premium(text: str) -> float | None:
     return float(found[1]) if found else None
 
 
+def free_shipping(text: str) -> bool:
+    """Some sales ship free only from 15 lots up. That does not count, because one lot alone would still pay."""
+    return bool(re.search(r"free shipping on (?:every|all) invoices?\b(?! with)", text, re.I))
+
+
 def parse_lots(page: str, closed: bool = False) -> list[Lot]:
     lots, text = [], words(page)
-    premium, free = parse_premium(text), bool(re.search(r"free shipping", text, re.I))
+    premium, free = parse_premium(text), free_shipping(text)
     for key, value in parse_state(page).items():
         if not key.startswith("AuctionLot."):
             continue

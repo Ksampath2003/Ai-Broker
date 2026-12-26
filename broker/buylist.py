@@ -75,7 +75,8 @@ def price(lot: Lot, match: Match, product: dict, spot: dict[str, float], cfg: di
             "what": match.what, "metal": match.metal, "ends": lot.end_time, "next": lot.next_bid, "current": None,
             "opens": lot.starting_bid, "premium": premium,
             "shipping": shipping_guess(net, cfg) if lot.shipping is None else lot.shipping,
-            "shipping_known": lot.shipping is not None, "slug": match.slug,
+            "shipping_known": lot.shipping is not None, "kind": match.kind,
+            "shipping_note": "free if paid within 5 days" if lot.source == "bullock" and lot.shipping == 0 else "",
             "units": match.units, "bid": bid["price"], "condition": condition, "fee": fee, "net": net,
             "product": product["title"], "product_url": product["url"],
             "metal_value": round(match.ounces * match.units * spot[match.metal], 2) if match.metal in spot else None,
@@ -92,6 +93,17 @@ def net_today(products: dict[str, dict]):
             return None
         return match.units * bid["price"] * (1 - buyers.FEES["collectible" if match.collectible else match.metal])
     return net
+
+
+def evidence(sales: list[dict], cfg: dict) -> dict:
+    """Finished lots, kind by kind, as [paid before shipping as a share of what the buyer paid, that amount, shipping]."""
+    by_kind: dict[str, list] = {}
+    for sale in sales:
+        ship = shipping_guess(sale["value"], cfg) if sale["shipping"] is None else sale["shipping"]
+        by_kind.setdefault(sale["kind"], []).append([sale["share"], sale["value"], ship])
+    days = sorted(sale["day"] for sale in sales)
+    return {"past": by_kind, "past_days": [days[0], days[-1]] if days else [],
+            "past_sites": dict(Counter(SITES.get(sale["site"], sale["site"]) for sale in sales))}
 
 
 def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cfg: dict,
@@ -112,7 +124,7 @@ def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cf
     return {"read_at": datetime.now(timezone.utc).isoformat(timespec="minutes"), "target": cfg["target"]["min_roi"],
             "tax": cfg["costs"]["purchase_tax_rate"], "tax_note": cfg["costs"].get("tax_note", ""), "spot": spot, "looked_at": len(lots),
             "sites": dict(Counter(SITES.get(lot.source, lot.source) for lot in lots)),
-            "skipped": dict(skipped), "rows": rows, "sales": list(sales)}
+            "skipped": dict(skipped), "rows": rows} | evidence(sales, cfg)
 
 
 def wanted(lots: list[Lot]) -> list[str]:
@@ -176,7 +188,7 @@ def run(lots: list[Lot], cfg: dict) -> None:
     good = [row for row in result["rows"]
             if limit(row["net"], row["shipping"], row["premium"], result["tax"], result["target"]) >= (row["next"] or row["current"] or row["opens"] or 0.01)]
     print(f"Looked at {len(lots)} lots. {len(result['rows'])} have a buyer, and {len(good)} are still under the limit for "
-          f"{result['target']:.1%}. Compared with {len(result['sales'])} past sales. Open {page}")
+          f"{result['target']:.1%}. Compared with {sum(result['past_sites'].values())} past sales. Open {page}")
 
 
 def write(result: dict) -> Path:

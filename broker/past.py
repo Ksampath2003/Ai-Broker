@@ -64,6 +64,6 @@ def sales(lots: list[Lot], net_today, days: dict, spot: dict[str, float]) -> lis
         if not net or not then or lot.premium_pct is None:
             continue
         value = net * then / spot[match.metal]
-        out.append({"site": lot.source, "kind": match.kind, "metal": match.metal, "day": day, "value": round(value, 2),
+        out.append({"site": lot.source, "kind": match.kind, "metal": match.metal, "day": day, "value": round(value, 2), "shipping": lot.shipping,
                     "share": round(lot.current_bid * (1 + lot.premium_pct / 100) / value, 4)})
     return out
