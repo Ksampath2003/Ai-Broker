@@ -140,15 +140,16 @@ function draw(){
  for(const r of pick){const k=tier(odds(r,t));set[seen(r)==null?'hidden':k].push(r)}
  $('even').textContent=`Pay the limit and you break even if the buyer's price falls ${((1-1/(1+t))*100).toFixed(1)}% before you sell.`;
  const tot=set.good.reduce((a,r)=>{const s=sums(r,t);return[a[0]+s.cost,a[1]+r.net]},[0,0]);
- $('sum').innerHTML=[[set.good.length,'lots worth a bid'],[whole(tot[0]),'to win all of those at the limit'],[whole(tot[1]-tot[0]),'profit if you did'],[set.slim.length,'more look cheap now but should close higher']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ const every=Object.values(D.past).flat(),made=x=>every.filter(([s,v,c])=>s+c/v<=1/(1+x)).length,pct=+(t*100).toFixed(1),all=every.length.toLocaleString('en-US');
+ $('sum').innerHTML=[[set.good.length,'lots worth a bid'],...set.good.length?[[whole(tot[0]),'to win all of those at the limit'],[whole(tot[1]-tot[0]),'profit if you did']]:[[made(t),`of ${all} finished lots closed low enough to make ${pct}%`],[set.hidden.length,'lots where you must sign in to see the bid']],[set.slim.length,'lots that look cheap now but should close higher']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
  for(const [id,rows] of Object.entries(set)){
   const g=group(rows),total=x=>x.reduce((a,r)=>a+sums(r,t).profit,0),end=x=>x.map(r=>r.ends).sort()[0];
   const chance=x=>{const o=odds(x[0],t);return o.mid?o.cap/o.mid:1};
   g.sort($('sort').value==='ends'?(a,b)=>end(a)<end(b)?-1:1:$('sort').value==='chance'?(a,b)=>chance(b)-chance(a):(a,b)=>sums(b[0],t).profit-sums(a[0],t).profit||total(b)-total(a));
+  $(id).parentElement.hidden=!g.length&&id!=='good';
   $(id).innerHTML=g.length?g.slice(0,shown[id]).map(x=>card(x,t)).join('')+(g.length>shown[id]?`<button class="more" type="button" data-more="${id}">Show ${g.length-shown[id]} more</button>`:''):`<p class="lead"><b>${metal?`No ${metal} lots here`:'No lots here'} at this target today.</b>${metal&&!open.some(r=>r.metal===metal)?` None of the three sites has a ${metal} lot open that a buyer has a price for.`:''}</p>`}
  $('verdict').textContent=set.good.length?`${set.good.length} ${set.good.length>1?'lots are':'lot is'} worth a bid today`:'No lot with a visible bid is worth bidding on today';
- const every=Object.values(D.past).flat(),won=every.filter(([s,v,c])=>s+c/v<=1/(1+t)).length;
- $('proof').textContent=every.length?`I compared ${every.length.toLocaleString('en-US')} finished lots from ${Object.keys(D.past_sites).join(' and ')} with what Pure would have paid that day. ${won||'None'} of them closed low enough to make ${+(t*100).toFixed(1)}%. A lot is listed here when at least one in ten similar ones closed at or under your limit.`:'';
+ $('proof').textContent=every.length?`I compared ${all} finished lots from ${Object.keys(D.past_sites).join(' and ')} with what Pure would have paid on the day each one closed. ${made(t)||'None'} closed low enough to make ${pct}%${t?`, and ${made(0)||'none'} low enough to break even`:''}. A lot is listed here when at least one in ten similar ones closed at or under your limit.`:'';
  const small=open.filter(r=>limit(r,t)<=0).length,high=open.length-fits.length-small,s=Object.entries(D.skipped).map(([k,n])=>`${n} ${k[0].toLowerCase()+k.slice(1)}`).join('. ');
  $('left').textContent=`Left out at this target: ${high} already bid past the limit. ${small} too small to cover shipping on their own. Left out at any target: ${s}. Looked at ${D.looked_at} coin and bar lots in all.`}
 $('tax').innerHTML=`<b>${D.tax?`Sales tax of ${+(D.tax*100).toFixed(2)}%.`:'No sales tax.'}</b> ${esc(D.tax_note||'')} An auction\'s checkout may charge something else, so check the first invoice.`;
