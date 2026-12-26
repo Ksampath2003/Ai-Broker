@@ -37,6 +37,12 @@ What to know about each:
 "suggest or model prices" for items on eBay without its consent, which is close to what this project does. The page
 could not be opened to confirm the current wording. Ask eBay's developer support before setting `enabled = true`.
 
+## The programs in databases/
+
+`databases` lets an agent run the programs in [databases/](../databases/README.md), one for each site and feed this project
+reads. It is what answers `python -m broker ask "question"`. It only reads, and the price researcher cannot see it, because
+it shows bids.
+
 ## Current bids from your account
 
 The site shows current bids and shipping only to signed-in members. `live_bids` reads them through your account. Sign in
@@ -94,7 +100,8 @@ A `role = "community"` tool, such as Reddit search, can return any text. It adds
 ## Reading and posting
 
 List tools that look things up under `read_tools`. List tools that post, buy or change anything under `write_tools`.
-Agents can call only `read_tools`, and cannot see the others.
+The researcher can call only `read_tools`, and cannot see the others.
+Tools under `ask_tools` go only to the agent behind `python -m broker ask`.
 
 ## eBay sold prices
 
