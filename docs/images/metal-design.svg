@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" width="760" height="664" role="img" aria-label="Nothing is bought or sold until Kavin approves it" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Nothing is bought or sold until Kavin approves it</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#77756E" stroke-width="1.6"/></marker></defs>
+<rect width="760" height="664" rx="10" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="16" font-weight="600" fill="#1F1F1D">Nothing is bought or sold until Kavin approves it</text>
+<rect x="24" y="50" width="16" height="12" rx="3" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="48" y="60" font-size="12" fill="#55534C">AI agent</text>
+<rect x="124" y="50" width="16" height="12" rx="3" fill="#F1EFE8" stroke="#888780"/>
+<text x="148" y="60" font-size="12" fill="#55534C">Code</text>
+<rect x="200" y="50" width="16" height="12" rx="3" fill="#FAEEDA" stroke="#BA7517"/>
+<text x="224" y="60" font-size="12" fill="#55534C">Kavin</text>
+<text x="24" y="100" font-size="13.5" font-weight="600" fill="#1F1F1D">Find</text>
+<rect x="24" y="112" width="216" height="72" rx="8" fill="#F1EFE8" stroke="#888780"/>
+<text x="132.0" y="133.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Scout</text>
+<text x="132.0" y="151.0" font-size="12" text-anchor="middle" fill="#55534C">Reads new lots on auction</text>
+<text x="132.0" y="167.0" font-size="12" text-anchor="middle" fill="#55534C">sites that allow scripts</text>
+<rect x="272" y="112" width="216" height="72" rx="8" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="380.0" y="133.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Identifier</text>
+<text x="380.0" y="151.0" font-size="12" text-anchor="middle" fill="#55534C">Names the exact bar or coin,</text>
+<text x="380.0" y="167.0" font-size="12" text-anchor="middle" fill="#55534C">with quotes from the listing</text>
+<rect x="520" y="112" width="216" height="72" rx="8" fill="#F1EFE8" stroke="#888780"/>
+<text x="628.0" y="133.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Matcher</text>
+<text x="628.0" y="151.0" font-size="12" text-anchor="middle" fill="#55534C">Finds the same product on</text>
+<text x="628.0" y="167.0" font-size="12" text-anchor="middle" fill="#55534C">Pure, or drops the lot</text>
+<path d="M240 148h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M488 148h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M628 184V220H132V258" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="24" y="246" font-size="13.5" font-weight="600" fill="#1F1F1D">Value</text>
+<rect x="24" y="258" width="216" height="72" rx="8" fill="#F1EFE8" stroke="#888780"/>
+<text x="132.0" y="279.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Exit pricer</text>
+<text x="132.0" y="297.0" font-size="12" text-anchor="middle" fill="#55534C">Reads what a buyer bids for</text>
+<text x="132.0" y="313.0" font-size="12" text-anchor="middle" fill="#55534C">it now, and takes off fees</text>
+<rect x="272" y="258" width="216" height="72" rx="8" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="380.0" y="279.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Skeptic</text>
+<text x="380.0" y="297.0" font-size="12" text-anchor="middle" fill="#55534C">Looks for fakes and vague</text>
+<text x="380.0" y="313.0" font-size="12" text-anchor="middle" fill="#55534C">listings. Can stop a lot</text>
+<rect x="520" y="258" width="216" height="72" rx="8" fill="#F1EFE8" stroke="#888780"/>
+<text x="628.0" y="279.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Buy rule</text>
+<text x="628.0" y="297.0" font-size="12" text-anchor="middle" fill="#55534C">Sets the highest bid that</text>
+<text x="628.0" y="313.0" font-size="12" text-anchor="middle" fill="#55534C">still survives a price drop</text>
+<path d="M240 294h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M488 294h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M628 330V366H132V404" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="24" y="392" font-size="13.5" font-weight="600" fill="#1F1F1D">Buy</text>
+<rect x="24" y="404" width="216" height="72" rx="8" fill="#F1EFE8" stroke="#888780"/>
+<text x="132.0" y="425.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Ledger</text>
+<text x="132.0" y="443.0" font-size="12" text-anchor="middle" fill="#55534C">Checks cash, open bids and</text>
+<text x="132.0" y="459.0" font-size="12" text-anchor="middle" fill="#55534C">the stop limits</text>
+<rect x="272" y="404" width="216" height="72" rx="8" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="380.0" y="425.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Buyer</text>
+<text x="380.0" y="443.0" font-size="12" text-anchor="middle" fill="#55534C">Rechecks the lot and writes</text>
+<text x="380.0" y="459.0" font-size="12" text-anchor="middle" fill="#55534C">a one-page buy card</text>
+<rect x="520" y="404" width="216" height="72" rx="8" fill="#FAEEDA" stroke="#BA7517"/>
+<text x="628.0" y="425.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Kavin buys</text>
+<text x="628.0" y="443.0" font-size="12" text-anchor="middle" fill="#55534C">Enters the top bid once,</text>
+<text x="628.0" y="459.0" font-size="12" text-anchor="middle" fill="#55534C">then pays by bank wire</text>
+<path d="M240 440h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M488 440h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M628 476V512H132V550" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="24" y="538" font-size="13.5" font-weight="600" fill="#1F1F1D">Sell</text>
+<rect x="24" y="550" width="216" height="72" rx="8" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="132.0" y="571.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Inspector</text>
+<text x="132.0" y="589.0" font-size="12" text-anchor="middle" fill="#55534C">Compares weights and photos</text>
+<text x="132.0" y="605.0" font-size="12" text-anchor="middle" fill="#55534C">with the listing</text>
+<rect x="272" y="550" width="216" height="72" rx="8" fill="#EEEDFE" stroke="#7F77DD"/>
+<text x="380.0" y="571.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Seller</text>
+<text x="380.0" y="589.0" font-size="12" text-anchor="middle" fill="#55534C">Finds the best offer after</text>
+<text x="380.0" y="605.0" font-size="12" text-anchor="middle" fill="#55534C">fees that day</text>
+<rect x="520" y="550" width="216" height="72" rx="8" fill="#FAEEDA" stroke="#BA7517"/>
+<text x="628.0" y="571.0" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1F1F1D">Kavin sells</text>
+<text x="628.0" y="589.0" font-size="12" text-anchor="middle" fill="#55534C">Accepts the offer and ships</text>
+<text x="628.0" y="605.0" font-size="12" text-anchor="middle" fill="#55534C">within 3 business days</text>
+<path d="M240 586h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M488 586h32" fill="none" stroke="#77756E" stroke-width="1.4" marker-end="url(#a)"/>
+</svg>
