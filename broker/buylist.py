@@ -10,18 +10,20 @@ import json
 import math
 import re
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import buyers, config, live_bids
+from . import buyers, config, live_bids, past
 from .free_apis import ApiError, get_json, metal_spot
 from .match import Match, Skip, identify
 from .models import Lot
+from .sources.bullock import Bullock
 from .sources.kbid import KBid
 
 TEMPLATE = Path(__file__).with_name("buylist.html")
 DATA, PAGE = config.DATA / "buylist.json", config.DATA / "buylist.html"
-SITES = {"usauctionbrokers": "usauctionbrokers.com", "kbid": "K-BID"}
+SITES = {"usauctionbrokers": "usauctionbrokers.com", "kbid": "K-BID", "bullock": "Matthew Bullock"}
 
 
 def limit(net: float, shipping: float, premium_pct: float, tax_rate: float, target: float) -> float:
@@ -71,14 +73,29 @@ def price(lot: Lot, match: Match, product: dict, spot: dict[str, float], cfg: di
         notes.append(f"The auction's premium could not be read, so {premium:g}% is assumed.")
     return {"id": lot.lot_id, "site": SITES.get(lot.source, lot.source), "url": lot.url, "title": lot.title,
             "what": match.what, "metal": match.metal, "ends": lot.end_time, "next": lot.next_bid, "current": None,
-            "opens": lot.starting_bid, "premium": premium, "shipping": shipping_guess(net, cfg),
+            "opens": lot.starting_bid, "premium": premium,
+            "shipping": shipping_guess(net, cfg) if lot.shipping is None else lot.shipping,
+            "shipping_known": lot.shipping is not None, "slug": match.slug,
             "units": match.units, "bid": bid["price"], "condition": condition, "fee": fee, "net": net,
             "product": product["title"], "product_url": product["url"],
             "metal_value": round(match.ounces * match.units * spot[match.metal], 2) if match.metal in spot else None,
             "notes": notes}
 
 
-def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cfg: dict) -> dict:
+def net_today(products: dict[str, dict]):
+    """What the buyer would pay today for a match, after its fee. None when it has no bid."""
+    def net(match: Match) -> float | None:
+        product = products.get(match.slug) or {}
+        try:
+            _, bid = offer(match, product.get("bids") or {})
+        except buyers.PriceError:
+            return None
+        return match.units * bid["price"] * (1 - buyers.FEES["collectible" if match.collectible else match.metal])
+    return net
+
+
+def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cfg: dict,
+          sales: list[dict] = ()) -> dict:
     rows, skipped = [], Counter()
     for lot in lots:
         if lot.ships is False:
@@ -95,7 +112,7 @@ def build(lots: list[Lot], products: dict[str, dict], spot: dict[str, float], cf
     return {"read_at": datetime.now(timezone.utc).isoformat(timespec="minutes"), "target": cfg["target"]["min_roi"],
             "tax": cfg["costs"]["purchase_tax_rate"], "tax_note": cfg["costs"].get("tax_note", ""), "spot": spot, "looked_at": len(lots),
             "sites": dict(Counter(SITES.get(lot.source, lot.source) for lot in lots)),
-            "skipped": dict(skipped), "rows": rows}
+            "skipped": dict(skipped), "rows": rows, "sales": list(sales)}
 
 
 def wanted(lots: list[Lot]) -> list[str]:
@@ -130,20 +147,36 @@ def metal_prices() -> dict[str, float]:
     return spot
 
 
+def read_kbid(cfg: dict, known: set[str]) -> tuple[list[Lot], list[Lot]]:
+    site = KBid(cfg)
+    lots, sold = site.fetch(), site.fetch_sold(known)
+    site.add_premiums([lot for lot in lots + sold if lot.ships and isinstance(identify(lot), Match)])
+    return lots, sold
+
+
+def read_bullock(cfg: dict, known: set[str]) -> tuple[list[Lot], list[Lot]]:
+    site = Bullock(cfg)
+    return site.fetch(), site.fetch_sold(known)
+
+
 def run(lots: list[Lot], cfg: dict) -> None:
-    """`lots` are the saved usauctionbrokers.com lots. K-BID and the buyer's prices are read fresh."""
-    kbid = KBid(cfg)
-    found = kbid.fetch()
-    kbid.add_premiums([lot for lot in found if lot.ships and isinstance(identify(lot), Match)])
+    """`lots` are the saved usauctionbrokers.com lots. The other sites and the buyer's prices are read fresh."""
+    saved = past.remember([])
+    known = {re.search(r"/auctions?/(\d+)", lot.url)[1] for lot in saved}
+    with ThreadPoolExecutor() as pool:      # one reader per site, so no site sees two requests at once
+        (kbid, kbid_sold), (bullock, bullock_sold) = pool.map(lambda read: read(cfg, known), (read_kbid, read_bullock))
+    sold = past.remember(kbid_sold + bullock_sold)
     now = datetime.now(timezone.utc).isoformat()
-    lots = [lot for lot in lots if lot.category.startswith("Coins") and lot.end_time > now] + found
-    result = build(lots, buyers.read(wanted(lots), cfg["source"]["user_agent"]), metal_prices(), cfg)
+    lots = [lot for lot in lots if lot.category.startswith("Coins") and lot.end_time > now] + kbid + bullock
+    spot = metal_prices()
+    products = buyers.read(wanted(lots + sold), cfg["source"]["user_agent"])
+    result = build(lots, products, spot, cfg, past.sales(sold, net_today(products), past.remember_prices(spot), spot))
     print(add_hidden_bids(result))
     page = write(result)
     good = [row for row in result["rows"]
             if limit(row["net"], row["shipping"], row["premium"], result["tax"], result["target"]) >= (row["next"] or row["current"] or row["opens"] or 0.01)]
-    print(f"Looked at {len(lots)} lots. {len(result['rows'])} have a buyer, and {len(good)} still leave the "
-          f"{result['target']:.1%} target. Open {page}")
+    print(f"Looked at {len(lots)} lots. {len(result['rows'])} have a buyer, and {len(good)} are still under the limit for "
+          f"{result['target']:.1%}. Compared with {len(result['sales'])} past sales. Open {page}")
 
 
 def write(result: dict) -> Path:

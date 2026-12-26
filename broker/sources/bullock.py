@@ -81,6 +81,8 @@ class Bullock:
     def fetch(self) -> list[Lot]:
         return [lot for auction in parse_auctions(self._get("/auctions")) for lot in self.read(auction)]
 
-    def fetch_sold(self, sales: int = 3) -> list[Lot]:
-        """Final prices from the latest finished sales."""
-        return [lot for auction in parse_auctions(self._get("/past-auctions"))[:sales] for lot in self.read(auction, closed=True)]
+    def fetch_sold(self, known: set[str] = frozenset(), sales: int = 2) -> list[Lot]:
+        """Final prices from the latest finished sales, leaving out the ones already `known`."""
+        latest = parse_auctions(self._get("/past-auctions"))[:sales]
+        return [lot for auction in latest if re.search(r"\d+", auction)[0] not in known
+                for lot in self.read(auction, closed=True)]

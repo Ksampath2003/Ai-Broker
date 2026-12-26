@@ -115,10 +115,12 @@ class KBid:
                 found.update((lot.lot_id, lot) for lot in new)
         return list(found.values())
 
-    def fetch_sold(self, list_pages: int = 6, least: int = 10) -> list[Lot]:
-        """What coin and bar lots really went for in recent auctions. K-BID keeps finished auctions public."""
+    def fetch_sold(self, known: set[str] = frozenset(), list_pages: int = 6, least: int = 10) -> list[Lot]:
+        """What coin and bar lots really went for in recent auctions, leaving out the auctions already `known`.
+        K-BID keeps finished auctions public."""
         auctions = [pair for page in range(1, list_pages + 1)
-                    for pair in parse_closed_auctions(self._get(f"/auction/list/closed?&page={page}"), least)]
+                    for pair in parse_closed_auctions(self._get(f"/auction/list/closed?&page={page}"), least)
+                    if pair[0] not in known]
         found: dict[str, Lot] = {}
         for auction, number in dict.fromkeys(auctions):
             for page in range(1, 8):

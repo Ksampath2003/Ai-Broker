@@ -22,6 +22,7 @@ def load(path) -> dict:
 
 def remember(lots: list[Lot]) -> list[Lot]:
     """Adds finished lots to the ones already saved, so the evidence grows with every run."""
+    config.DATA.mkdir(exist_ok=True)
     saved = load(SOLD) | {lot.lot_id: lot.model_dump() for lot in lots}
     SOLD.write_text(json.dumps(saved))
     return [Lot.model_validate(row) for row in saved.values()]
