@@ -48,7 +48,7 @@ def offer(match: Match, bids: dict[str, dict]) -> tuple[str, dict]:
                  if (found := re.match(r"(?:MS|PR|PF|AU|XF|EF|VF)(\d\d)", name)) and int(found[1]) <= grade}
         if not below:
             raise buyers.PriceError(f"The buyer has no bid for {match.condition} today.")
-        return max(below.items(), key=lambda item: item[1]["price"])
+        return max(below.items(), key=lambda item: (item[1]["price"], item[0]))
     if not bids:
         raise buyers.PriceError("The buyer has no bid for this today.")
     return min(bids.items(), key=lambda item: item[1]["price"])
@@ -62,6 +62,8 @@ def price(lot: Lot, match: Match, product: dict, spot: dict[str, float], cfg: di
     fee = buyers.FEES["collectible" if match.collectible else match.metal]
     net = round(match.units * bid["price"] * (1 - fee), 2)
     notes = list(match.confirm)
+    if match.collectible and not match.condition and not re.match(r"LP|Cull|Pure", condition):
+        notes.append(f"The buyer's lowest bid is for {condition}. If the coin was cleaned or damaged, expect less.")
     if bid["wanted"] is not None and bid["wanted"] < match.units:
         notes.append(f"The buyer's best price is only for {bid['wanted']} today, and this lot is {match.units:g}.")
     premium = cfg["costs"]["default_premium_pct"] if lot.premium_pct is None else lot.premium_pct

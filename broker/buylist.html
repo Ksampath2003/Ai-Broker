@@ -64,6 +64,7 @@ footer{padding-block:44px 60px;color:var(--soft);font-size:15px}
 
 <section><h2>Bid shown, and still under your limit</h2>
 <p class="lead">Each limit already covers the auction's premium, shipping and the selling fee. Most of these auctions have days to run, and bids usually climb near the end. Expect to lose many of them. Stop at the limit.</p>
+<p class="lead" id="pace"></p>
 <div class="tools">
 <label for="metal">Metal<select id="metal"><option value="">All metals</option><option value="gold">Gold</option><option value="silver">Silver</option><option value="platinum">Platinum</option><option value="palladium">Palladium</option></select></label>
 <label for="sort">Order<select id="sort"><option value="profit">Most profit first</option><option value="ends">Closing first</option></select></label>
@@ -126,6 +127,8 @@ function draw(){
   const g=group(rows),total=x=>x.reduce((a,r)=>a+sums(r,t).profit,0),end=x=>x.map(r=>r.ends).sort()[0];
   g.sort($('sort').value==='ends'?(a,b)=>end(a)<end(b)?-1:1:(a,b)=>sums(b[0],t).profit-sums(a[0],t).profit||total(b)-total(a));
   $(id).innerHTML=g.length?g.slice(0,shown[id]).map(x=>card(x,t)).join('')+(g.length>shown[id]?`<button class="more" type="button" data-more="${id}">Show ${g.length-shown[id]} more</button>`:''):`<p class="lead">Nothing ${metal?'in '+metal+' ':''}reaches this target today.${metal==='palladium'&&!D.rows.some(r=>r.metal===metal)?' Neither auction site has a palladium lot open.':''}</p>`}
+ const sized=open.filter(r=>r.next!=null&&limit(r,t)>0),soon=sized.filter(r=>new Date(r.ends)-now<2*864e5),late=sized.filter(r=>!soon.includes(r)),under=x=>x.filter(r=>fits.includes(r)).length;
+ $('pace').textContent=soon.length&&late.length?`Of the ${soon.length} priced lots closing within two days, ${under(soon)||'none'} ${under(soon)>1?'are':'is'} still under the limit. Of the ${late.length} closing later, ${under(late)} are. Those are the ones to watch as they close.`:'';
  const small=open.filter(r=>limit(r,t)<=0).length,high=open.length-fits.length-small,s=Object.entries(D.skipped).map(([k,n])=>`${n} ${k[0].toLowerCase()+k.slice(1)}`).join('. ');
  $('left').textContent=`Left out at this target: ${high} already bid past the limit. ${small} too small to cover shipping on their own. Left out at any target: ${s}. Looked at ${D.looked_at} coin and bar lots in all.`}
 $('read').textContent=`Bids and prices read ${when(D.read_at)} Eastern. They change all day, so check both before you bid.`;
