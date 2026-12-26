@@ -1,9 +1,20 @@
-"""Reads open coin and bar lots from k-bid.com, a US auction site that shows its current bids to everyone.
+"""DATABASE: K-BID, https://www.k-bid.com
+A US auction site. Many small auction houses sell through it, and most of its coin and bar sales ship.
 
-House rules, checked against the site on 2026-12-26:
-- robots.txt allows every page and names AI crawlers as welcome. The terms do not mention automated reading.
-- Pages load a few seconds apart under one honest name. A refusal stops the reading.
-- Ask K-BID before running this every day.
+WHAT YOU GET    Open coin and bar lots with the current bid, the next bid, the closing time and the buyer's premium.
+                With --finished, what lots really sold for. That is the best guide to what you would have to pay.
+WHAT IT READS   The search page, limited to the categories "Coins" and "Precious Metals/Other"
+                The list of closed auctions, and the lots in each
+                An auction's own page, for its buyer's premium
+KEY OR SIGN-IN  None. Every visitor sees the bids.
+
+RUN IT          python -m databases.kbid silver eagle
+                python -m databases.kbid morgan dollar --finished
+
+HOUSE RULES     Checked against the site on 2026-12-26:
+                - robots.txt allows every page and names AI crawlers as welcome. The terms do not mention automated reading.
+                - Pages load at least 3 seconds apart under one honest name. A refusal stops the reading.
+                - Ask K-BID before running this every day.
 """
 from __future__ import annotations
 
@@ -11,15 +22,23 @@ import html
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote_plus
 
 import httpx
 
-from ..models import Lot
+from broker import config, past
+from broker.models import Lot
 
+from .common import About, lot_row, matching, program
+
+ABOUT = About("K-BID", "https://www.k-bid.com", "US coin and bar lots with their current bids, and what finished lots sold for",
+              finished=True)
 BASE = "https://www.k-bid.com"
 CATEGORIES = {10: "Coins", 12: "Precious Metals/Other"}
 MONEY = r"\$([\d,]+(?:\.\d+)?)"
 
+
+# ---- Turning a page into lots ------------------------------------------------------------------------------
 
 def words(fragment: str) -> str:
     fragment = re.sub(r"(?s)<(script|style)\b.*?</\1>|<!--.*?-->", " ", fragment)
@@ -89,6 +108,8 @@ def parse_premium(page: str) -> float | None:
     return amount(r"Buyer.?s Premium Cap (\d+(?:\.\d+)?)%", words(page))
 
 
+# ---- Visiting the site -------------------------------------------------------------------------------------
+
 class KBid:
     name = "kbid"
 
@@ -102,13 +123,14 @@ class KBid:
         response.raise_for_status()
         return response.text
 
-    def fetch(self, max_pages: int = 20) -> list[Lot]:
-        """Open lots with their public bids. Pages that hold 50 lots with full descriptions keep the visits few."""
+    def fetch(self, phrase: str = "", max_pages: int = 20) -> list[Lot]:
+        """Open lots with their public bids. Pages that hold 50 lots with full descriptions keep the visits few.
+        A phrase uses the site's own search, which is quicker than reading everything."""
         found: dict[str, Lot] = {}
         for number, name in CATEGORIES.items():
             for page in range(1, max_pages + 1):
                 lots = parse_list(self._get(f"/auction/search?search=Search&lot_list_format=full"
-                                            f"&category_ids={number}&page={page}"), name)
+                                            f"&category_ids={number}&search_phrase={quote_plus(phrase)}&page={page}"), name)
                 new = [lot for lot in lots if lot.lot_id not in found]
                 if not new:
                     break
@@ -140,3 +162,20 @@ class KBid:
             if auction not in rates:
                 rates[auction] = parse_premium(self._get(f"/auction/{auction}"))
             lot.premium_pct = rates[auction]
+
+
+# ---- The program -------------------------------------------------------------------------------------------
+
+def read(args) -> list[dict]:
+    site = KBid(config.load())
+    if args.finished:
+        lots = past.add_new(site)
+    else:
+        lots = [lot for lot in site.fetch(" ".join(args.words)) if lot.ships]     # pickup-only lots are left out
+    lots = sorted(matching(lots, args.words), key=lambda lot: lot.end_time, reverse=args.finished)
+    site.add_premiums([lot for lot in lots[:args.limit] if lot.premium_pct is None])
+    return [lot_row(lot, args.finished) for lot in lots]
+
+
+if __name__ == "__main__":
+    program(ABOUT, read)

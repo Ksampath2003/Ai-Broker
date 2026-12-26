@@ -4,10 +4,11 @@ import subprocess
 
 import pytest
 
-from broker import buylist, buyers, config
+from broker import buylist, config
 from broker.match import Match, Skip, count, identify
 from broker.models import Lot
-from broker.sources.kbid import closing_time, parse_list, parse_premium
+from databases import pure as buyers
+from databases.kbid import closing_time, parse_list, parse_premium
 from datetime import datetime, timezone
 
 CFG = config.load(config.ROOT / "none.toml")

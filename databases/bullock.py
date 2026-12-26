@@ -1,10 +1,22 @@
-"""Reads coin and bar lots from bullockauctioneers.com (Matthew Bullock Auctioneers, Ottawa, Illinois).
+"""DATABASE: Matthew Bullock Auctioneers, https://www.bullockauctioneers.com
+An auction house in Ottawa, Illinois. It holds about one online bullion sale a week, in gold, silver and platinum.
 
-House rules, checked against the site on 2026-12-26:
-- robots.txt closes /api, /asset, /admin and any link that searches, filters, sorts or sets a page size, and asks for one
-  request a second. Only auction pages and their ?page= links are read, 1.5 seconds apart.
-- The terms do not mention automated reading or copying.
-- Every visitor sees the current bid, and the final price once a lot has closed. Both are the same field here.
+WHAT YOU GET    Every open lot with the current bid, the next bid, the closing time, the buyer's premium and shipping.
+                With --finished, what lots in its latest sales really sold for.
+WHAT IT READS   The list of open sales, and the list of past sales
+                Each sale, page by page
+KEY OR SIGN-IN  None. Every visitor sees the bids.
+
+RUN IT          python -m databases.bullock silver round
+                python -m databases.bullock platinum --finished
+
+IT IS SLOW      A big sale has about 45 pages, which takes 2 to 3 minutes. The site asks programs not to use its search, so
+                everything is read and then filtered here. The reading is reused for 10 minutes.
+
+HOUSE RULES     Checked against the site on 2026-12-26:
+                - robots.txt closes /api, /asset, /admin and any link that searches, filters, sorts or sets a page size,
+                  and asks for one request a second. Only sale pages and their ?page= links are read, 1.5 seconds apart.
+                - The terms do not mention automated reading or copying.
 """
 from __future__ import annotations
 
@@ -13,14 +25,22 @@ import time
 
 import httpx
 
-from ..models import Lot
+from broker import config, past
+from broker.models import Lot
+
+from .common import About, lot_row, matching, program, recent
 from .kbid import words
 from .usauctionbrokers import parse_state
 
+ABOUT = About("Matthew Bullock Auctioneers", "https://www.bullockauctioneers.com",
+              "Weekly US bullion sales with their current bids, and what finished lots sold for", finished=True)
 BASE = "https://www.bullockauctioneers.com"
+# The only fields that are read from a lot. The current bid and the final price are the same field on this site.
 KEEP = ("auction_lot_id", "auction_id", "title", "description", "winning_bid_amount", "required_bid", "starting_bid",
         "end_time", "is_no_sale", "is_past_end_time", "hide_winning_info", "has_reserve", "reserve_met", "primary_image")
 
+
+# ---- Turning a page into lots ------------------------------------------------------------------------------
 
 def parse_premium(text: str) -> float | None:
     """The sale states it as "10% on invoices under $10,000", or in its name as "10% BP"."""
@@ -60,6 +80,8 @@ def parse_auctions(page: str) -> list[str]:
     return [link for link in dict.fromkeys(links) if re.search(r"bullion|coin", link)]
 
 
+# ---- Visiting the site -------------------------------------------------------------------------------------
+
 class Bullock:
     name = "bullock"
 
@@ -91,3 +113,18 @@ class Bullock:
         latest = parse_auctions(self._get("/past-auctions"))[:sales]
         return [lot for auction in latest if re.search(r"\d+", auction)[0] not in known
                 for lot in self.read(auction, closed=True)]
+
+
+# ---- The program -------------------------------------------------------------------------------------------
+
+def read(args) -> list[dict] | tuple[list[dict], str]:
+    site = Bullock(config.load())
+    if args.finished:
+        lots = sorted(matching(past.add_new(site), args.words), key=lambda lot: lot.end_time, reverse=True)
+        return [lot_row(lot, True) for lot in lots]
+    lots, read_at = recent("bullock", site.fetch, args.fresh)
+    return [lot_row(lot) for lot in sorted(matching(lots, args.words), key=lambda lot: lot.end_time)], read_at
+
+
+if __name__ == "__main__":
+    program(ABOUT, read)

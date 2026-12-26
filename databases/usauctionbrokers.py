@@ -1,10 +1,21 @@
-"""Reads open lots from usauctionbrokers.com catalog pages.
+"""DATABASE: usauctionbrokers.com, https://usauctionbrokers.com
+The first auction site of this project. It sells coins, bars, jewelry and more. This program shows only its coins and bars.
 
-House rules, checked against the site on 2026-12-22:
-- robots.txt allows catalog and lot pages; it disallows /api/, /admin/ and /asset/. We never call those.
-- The site shows guests the title, description, starting bid, buyer's premium and end time. It says
-  "sign in" for the current bid, bidders and shipping. The page code happens to contain some of those
-  values, but they are held back from guests on purpose, so KEEP below leaves them out.
+WHAT YOU GET    Every open coin and bar lot with its starting bid, buyer's premium and closing time.
+                NOT the current bid or shipping: the site shows those to members only. For them, use
+                databases/usauctionbrokers_bids.py, which reads through your own account.
+WHAT IT READS   The site map, to find the open auctions
+                Each auction, page by page
+KEY OR SIGN-IN  None
+
+RUN IT          python -m databases.usauctionbrokers morgan
+
+IT IS SLOW      It reads the whole site, which takes a few minutes. The reading is reused for 10 minutes.
+
+HOUSE RULES     Checked against the site on 2026-12-22:
+                - robots.txt allows catalog and lot pages; it disallows /api/, /admin/ and /asset/. We never call those.
+                - The page code happens to contain some values that guests are told to sign in for. They are held back on
+                  purpose, so KEEP below leaves them out.
 """
 from __future__ import annotations
 
@@ -14,14 +25,21 @@ import time
 
 import httpx
 
-from ..models import Lot
+from broker import config
+from broker.models import Lot
 
+from .common import About, lot_row, matching, program, recent
+
+ABOUT = About("usauctionbrokers.com", "https://usauctionbrokers.com",
+              "US coin and bar lots with their starting bids. Current bids need your sign-in, see usauctionbrokers_bids")
 BASE = "https://usauctionbrokers.com"
 STATE = re.compile(r"window\.__APOLLO_STATE__ = ")
 # The only fields that are ever read from a lot.
 KEEP = ("auction_lot_id", "auction_id", "title", "description_plain", "category_id", "premium",
         "starting_bid", "end_time", "is_no_sale", "is_past_end_time", "primary_image")
 
+
+# ---- Turning a page into lots ------------------------------------------------------------------------------
 
 def parse_state(html: str) -> dict:
     match = STATE.search(html)
@@ -58,6 +76,8 @@ def parse_lots(html: str) -> list[Lot]:
     return lots
 
 
+# ---- Visiting the site -------------------------------------------------------------------------------------
+
 class USAuctionBrokers:
     name = "usauctionbrokers"
 
@@ -86,3 +106,15 @@ class USAuctionBrokers:
                     break
                 found.update((lot.lot_id, lot) for lot in new)
         return list(found.values())
+
+
+# ---- The program -------------------------------------------------------------------------------------------
+
+def read(args) -> tuple[list[dict], str]:
+    lots, read_at = recent("usauctionbrokers", USAuctionBrokers(config.load()).fetch, args.fresh)
+    coins = [lot for lot in matching(lots, args.words) if lot.category.startswith("Coins")]
+    return [lot_row(lot) for lot in sorted(coins, key=lambda lot: lot.end_time)], read_at
+
+
+if __name__ == "__main__":
+    program(ABOUT, read)

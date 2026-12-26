@@ -5,8 +5,8 @@ import pytest
 from broker import buylist, config, past
 from broker.match import Match, Skip, identify
 from broker.models import Lot
-from broker.sources import bullock
-from broker.sources.kbid import parse_closed_auctions, parse_sold
+from databases import bullock
+from databases.kbid import parse_closed_auctions, parse_sold
 
 CFG = config.load(config.ROOT / "none.toml")
 SPOT = {"gold": 3600.0, "silver": 40.0}

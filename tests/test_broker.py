@@ -10,7 +10,7 @@ from broker.llm import read_stream
 from broker.models import Case, Comp, Facts, Lot, Quote, Research, Skepticism
 from broker.money import decide, ebay_fee, max_bid
 from broker.screen import in_focus, rough_metal_value, shortlist
-from broker.sources.usauctionbrokers import parse_lots
+from databases.usauctionbrokers import parse_lots
 
 CFG = config.load()
 SPOT = {"gold": 3600.0, "silver": 41.0, "platinum": 1300.0}

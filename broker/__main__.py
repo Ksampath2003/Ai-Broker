@@ -9,14 +9,16 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from databases.usauctionbrokers import USAuctionBrokers
+
 from . import buylist, config, connectors, report, simulate
+from .agents import informer
 from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
 from .money import most_metal
 from .pipeline import add_live_bids, appraise
 from .screen import shortlist
-from .sources.usauctionbrokers import USAuctionBrokers
 
 LOTS = config.DATA / "lots.json"
 
@@ -101,6 +103,8 @@ def main() -> None:
     f.add_argument("--bids", type=Path, help="CSV of current bids you copied after signing in")
     commands.add_parser("simulate", help="what it would have bought with your budget, and why; spends nothing")
     commands.add_parser("buylist", help="the lots a real buyer would take at a profit today, as a page; spends nothing")
+    a = commands.add_parser("ask", help="an agent runs the programs in databases/ and answers a question about current prices")
+    a.add_argument("question", nargs="+")
     commands.add_parser("connectors", help="check your MCP servers")
     args = parser.parse_args()
     config.load_env()
@@ -113,6 +117,11 @@ def main() -> None:
         simulate.run(cfg)
     elif args.command == "buylist":
         buylist.run(load_lots(), cfg)
+    elif args.command == "ask":
+        try:
+            print(informer.show(informer.run(" ".join(args.question), cfg)[0]))
+        except AgentError as error:
+            raise SystemExit(f"No answer: {error}")
     else:
         check_connectors()
 

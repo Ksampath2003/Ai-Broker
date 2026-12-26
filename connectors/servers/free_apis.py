@@ -1,6 +1,6 @@
 """MCP server for the free price APIs: PCGS coins, OpenFacet diamonds, and metal spot prices.
 
-The calls themselves are in broker/free_apis.py. This file decides what an agent sees.
+The calls themselves are in databases/. This file decides what an agent sees.
 """
 import sys
 from pathlib import Path
@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from mcp.server import MCPServer  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from broker import free_apis  # noqa: E402
+from broker.free_apis import metal_spot as combined_spot  # noqa: E402
+from databases import openfacet, pcgs  # noqa: E402
+from databases.common import ApiError  # noqa: E402
 
 server = MCPServer("free_apis")
 
@@ -27,8 +29,8 @@ def coin_prices(pcgs_no: str, grade: int, plus_grade: bool = False) -> list[dict
     a seller's own "Gem BU" is not a grade.
     """
     try:
-        return free_apis.coin_prices(pcgs_no, grade, plus_grade)
-    except free_apis.ApiError as error:
+        return pcgs.coin_prices(pcgs_no, grade, plus_grade)
+    except ApiError as error:
         raise ToolError(str(error)) from error
 
 
@@ -47,8 +49,8 @@ async def diamond_price(carat: float, color: str, clarity: str,
     if origin == "lab":
         raise ToolError("Lab-grown diamonds sell for a small fraction of natural ones. This benchmark does not apply.")
     try:
-        row = await free_apis.diamond_price(carat, color, clarity, shape, stones)
-    except free_apis.ApiError as error:
+        row = await openfacet.diamond_price(carat, color, clarity, shape, stones)
+    except ApiError as error:
         raise ToolError(str(error)) from error
     row["title"] += ", benchmark for NATURAL GIA-graded stones (OpenFacet)"
     if origin == "unstated":
@@ -60,8 +62,8 @@ async def diamond_price(carat: float, color: str, clarity: str,
 def metal_spot() -> dict:
     """Gold, silver and platinum in US dollars per troy ounce, with the feeds used."""
     try:
-        return free_apis.metal_spot()
-    except free_apis.ApiError as error:
+        return combined_spot()
+    except ApiError as error:
         raise ToolError(str(error)) from error
 
 

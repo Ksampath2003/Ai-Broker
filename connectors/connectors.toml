@@ -3,7 +3,9 @@
 # role         "prices"    tools return a list of sales (format in README.md)
 #              "community" tools return text, such as Reddit threads
 #              "bids"      tools return current bids for auction lots
+#              "info"      tools return what a database shows right now
 # read_tools   tools the price researcher may call
+# ask_tools    tools for the agent behind `python -m broker ask`. The price researcher never sees them.
 # write_tools  tools that post, list or buy. Declared so they are visible, never handed to an agent. This is a research tool.
 # code_tools   tools the program uses itself. Not handed to an agent.
 # env          names of keys the server cannot run without
@@ -26,6 +28,14 @@ tool_env = { coin_prices = ["PCGS_API_TOKEN"] }
 [servers.free_apis.test]
 coin_prices = { pcgs_no = "7953", grade = 63 }
 diamond_price = { carat = 1.01, color = "H", clarity = "VS2", origin = "natural" }
+
+[servers.databases]        # runs the programs in databases/, one for each site. They only read
+enabled = true
+role = "info"
+command = "python"
+args = ["connectors/servers/databases.py"]
+ask_tools = ["list_databases", "current_info"]   # not for the price researcher: a bid must not sway its price estimate
+optional_env = ["METALCHARTS_API_KEY", "RAPIDAPI_KEY", "PCGS_API_TOKEN"]
 
 [servers.live_bids]        # current bids on usauctionbrokers.com, through your own account. Sign in first: see README.md
 enabled = true

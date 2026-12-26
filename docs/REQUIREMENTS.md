@@ -22,6 +22,7 @@ A running record of requests and decisions, so nothing depends on chat history. 
 | 2026-12-22 | Read current bids through the MCP, using Kavin's account | [Built](../connectors/README.md#current-bids-from-your-account), read-only. Working since Kavin signed in on 2026-12-22 |
 | 2026-12-22 | Explain eBay sold-price services and their cost | [Done](../connectors/README.md#ebay-sold-prices) |
 | 2026-12-22 | Make just a basic architecture for Kavin to complete, starting with only the research and analysis agents, with all files in `~/Developer/Broker` | [Done](ARCHITECTURE.md) |
+| 2026-12-26 | List every database that is read, one commented Python file for each, which the agent runs to get current information when asked | Built: [databases/](../databases/README.md) and `python -m broker ask` |
 
 ## Open questions
 

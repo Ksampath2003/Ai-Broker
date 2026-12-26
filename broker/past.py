@@ -7,6 +7,7 @@ price on the day of the sale.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -27,6 +28,12 @@ def remember(lots: list[Lot]) -> list[Lot]:
     saved = load(SOLD) | {lot.lot_id: lot.model_dump() for lot in lots}
     SOLD.write_text(json.dumps(saved))
     return [Lot.model_validate(row) for row in saved.values()]
+
+
+def add_new(site) -> list[Lot]:
+    """Reads the finished auctions of one site that are not saved yet, and gives back every finished lot saved for it."""
+    known = {re.search(r"/auctions?/(\d+)", lot.url)[1] for lot in remember([])}
+    return [lot for lot in remember(site.fetch_sold(known)) if lot.source == site.name]
 
 
 def remember_prices(spot: dict[str, float]) -> dict[str, dict[str, float]]:

@@ -23,7 +23,7 @@ flowchart TD
 
 | Part | Takes in | Hands on | File |
 |---|---|---|---|
-| Scout | Auction site | Lots, best candidates first | `broker/sources/usauctionbrokers.py`, `broker/screen.py` |
+| Scout | Auction site | Lots, best candidates first | `databases/usauctionbrokers.py`, `broker/screen.py` |
 | Identifier | Listing text | Metal, purity, weight, stones, brand, with quotes | `broker/agents/identifier.py` |
 | Price researcher | Those facts | Prices of similar items, with links | `broker/agents/researcher.py` |
 | Skeptic | Facts and prices | Prices to reject, risks, how much to cut | `broker/agents/skeptic.py` |
@@ -71,7 +71,7 @@ Neither uses an agent.
 - **Another agent:** copy `broker/agents/skeptic.py`, define what it returns in `broker/models.py`, and call it in
   `broker/pipeline.py`.
 - **Another data source:** add an MCP server. [connectors/README.md](../connectors/README.md) has the steps.
-- **Another auction site:** write a class in `broker/sources/` whose `fetch()` returns `Lot` objects, and call it from
+- **Another auction site:** write a program in `databases/` with a class whose `fetch()` returns `Lot` objects, and call it from
   `scan` in `broker/__main__.py`.
 
 The rules of each site and the safety measures are in [SITE_RULES.md](SITE_RULES.md).

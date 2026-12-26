@@ -14,12 +14,16 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import buyers, config, live_bids, past
-from .free_apis import ApiError, get_json, metal_spot
+from databases import gold_api
+from databases import pure as buyers
+from databases.bullock import Bullock
+from databases.common import ApiError
+from databases.kbid import KBid
+
+from . import config, live_bids, past
+from .free_apis import metal_spot
 from .match import Match, Skip, identify
 from .models import Lot
-from .sources.bullock import Bullock
-from .sources.kbid import KBid
 
 TEMPLATE = Path(__file__).with_name("buylist.html")
 DATA, PAGE = config.DATA / "buylist.json", config.DATA / "buylist.html"
@@ -153,7 +157,7 @@ def metal_prices() -> dict[str, float]:
     """Only used to show how the buyer's price compares with the metal in the item. No limit depends on it."""
     spot = metal_spot()["usd_per_troy_ounce"]
     try:
-        spot["palladium"] = float(get_json("https://api.gold-api.com/price/XPD")["price"])
+        spot["palladium"] = float(gold_api.prices(["palladium"])["palladium"])
     except (ApiError, KeyError, TypeError, ValueError):
         pass
     return spot
@@ -181,7 +185,7 @@ def run(lots: list[Lot], cfg: dict) -> None:
     now = datetime.now(timezone.utc).isoformat()
     lots = [lot for lot in lots if lot.category.startswith("Coins") and lot.end_time > now] + kbid + bullock
     spot = metal_prices()
-    products = buyers.read(wanted(lots + sold), cfg["source"]["user_agent"])
+    products = buyers.read_products(wanted(lots + sold), cfg["source"]["user_agent"])
     result = build(lots, products, spot, cfg, past.sales(sold, net_today(products), past.remember_prices(spot), spot))
     print(add_hidden_bids(result))
     page = write(result)

@@ -7,6 +7,8 @@ import pytest
 from broker import connectors, free_apis
 from broker.agents.researcher import check_comps
 from broker.models import Comp
+from databases import ebay, pcgs
+from databases.common import ApiError
 
 ALL_KEYS = ("METALCHARTS_API_KEY", "RAPIDAPI_KEY", "PCGS_API_TOKEN", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET")
 GOLD_API = {"XAU": 3600.0, "XAG": 41.0, "XPT": 1300.0}
@@ -84,7 +86,7 @@ def test_coin_sales_are_sold_and_the_guide_is_only_asking(web, monkeypatch):
     web[0]["GetCoinFactsByGrade"] = COIN
     web[0]["GetAPRByGrade"] = {"IsValidRequest": True, "Auctions": [
         {"Service": "PCGS", "Auctioneer": "House", "Price": 610.0, "Date": "10-01-2026", "AuctionLotUrl": "https://h/1"}]}
-    rows = free_apis.coin_prices("1", 63)
+    rows = pcgs.coin_prices("1", 63)
     assert [(r["kind"], r["price_usd"]) for r in rows] == [("sold", 610.0), ("asking", 700.0)]
     assert web[1][0].headers["authorization"] == "bearer t"
     assert dict(web[1][0].url.params) == {"PCGSNo": "1", "GradeNo": "63", "PlusGrade": "false"}
@@ -93,21 +95,21 @@ def test_coin_sales_are_sold_and_the_guide_is_only_asking(web, monkeypatch):
 def test_coin_guide_survives_missing_auction_data(web, monkeypatch):
     monkeypatch.setenv("PCGS_API_TOKEN", "t")
     web[0]["GetCoinFactsByGrade"] = COIN
-    assert [r["kind"] for r in free_apis.coin_prices("1", 63)] == ["asking"]
+    assert [r["kind"] for r in pcgs.coin_prices("1", 63)] == ["asking"]
     web[0]["GetCoinFactsByGrade"] = {"IsValidRequest": False, "ServerMessage": "No data found"}
-    with pytest.raises(free_apis.ApiError, match="No data found"):
-        free_apis.coin_prices("1", 63)
+    with pytest.raises(ApiError, match="No data found"):
+        pcgs.coin_prices("1", 63)
 
 
 def test_ebay_listings_are_asking_prices(web, monkeypatch):
     monkeypatch.setenv("EBAY_CLIENT_ID", "a")
     monkeypatch.setenv("EBAY_CLIENT_SECRET", "b")
-    monkeypatch.setitem(free_apis._token, "until", 0.0)
+    monkeypatch.setitem(ebay._token, "until", 0.0)
     web[0]["oauth2/token"] = {"access_token": "T", "expires_in": 7200}
     web[0]["item_summary/search"] = {"itemSummaries": [
         {"title": "Ring", "price": {"value": "99.50", "currency": "USD"}, "itemWebUrl": "https://www.ebay.com/itm/1?x=2"},
         {"title": "Ring", "price": {"value": "80", "currency": "EUR"}, "itemWebUrl": "https://www.ebay.com/itm/2"}]}
-    rows = free_apis.ebay_listings("ring")
+    rows = ebay.ebay_listings("ring")
     assert [(r["kind"], r["price_usd"], r["url"]) for r in rows] == [("asking", 99.5, "https://www.ebay.com/itm/1")]
 
 

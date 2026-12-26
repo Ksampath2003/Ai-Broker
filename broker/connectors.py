@@ -47,7 +47,7 @@ def load(path: Path = FILE) -> dict[str, dict]:
 
 
 def listed_tools(server: dict) -> list[str]:
-    return [tool for group in ("read_tools", "write_tools", "code_tools") for tool in server.get(group, [])]
+    return [tool for group in ("read_tools", "ask_tools", "write_tools", "code_tools") for tool in server.get(group, [])]
 
 
 def missing_keys(server: dict, tool: str) -> list[str]:
@@ -79,6 +79,15 @@ def for_researcher(servers: dict[str, dict]) -> Access | None:
     blocked = tuple(f"mcp__{name}__{tool}" for name, server in servers.items()
                     for tool in listed_tools(server) if tool not in usable_tools(server))
     return Access(config, tools, blocked)
+
+
+def for_informer(servers: dict[str, dict]) -> Access | None:
+    """What the agent behind `python -m broker ask` gets: the programs in databases/, and nothing else."""
+    servers = {name: server for name, server in servers.items() if server.get("ask_tools")}
+    if not servers:
+        return None
+    tools = tuple(f"mcp__{name}__{tool}" for name, server in servers.items() for tool in server["ask_tools"])
+    return Access({"mcpServers": {name: _launch(server) for name, server in servers.items()}}, tools, ())
 
 
 async def check(name: str, server: dict) -> list[str]:

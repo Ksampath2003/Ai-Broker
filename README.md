@@ -45,6 +45,14 @@ Each limit is also held against what similar lots really sold for on K-BID and M
 .venv/bin/python -m broker buylist
 ```
 
+`ask` lets an agent run the programs in [databases/](databases/README.md), one for each site this project reads, and answer with
+current figures and links. You can also run each program yourself.
+
+```bash
+.venv/bin/python -m broker ask "What is Pure paying for a Silver Eagle right now?"
+.venv/bin/python -m databases.kbid silver eagle
+```
+
 `find`, `simulate` and `buylist` check current bids and shipping through your own signed-in account
 ([setup](connectors/README.md#current-bids-from-your-account)). Without a sign-in, each result is only a price limit.
 You can also copy bids into `bids.csv` with the columns `lot_id,current_bid,shipping` and give `find` `--bids bids.csv`.
@@ -57,6 +65,7 @@ You can also copy bids into `bids.csv` with the columns `lot_id,current_bid,ship
 | [docs/SITE_RULES.md](docs/SITE_RULES.md) | Rules of each site, and safety |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What was asked for, what was decided, and open questions |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | What was tested, what it showed, what to try next |
+| [databases/](databases/README.md) | One program for each site and feed this project reads, and the list of them |
 | [connectors/](connectors/README.md) | The space for your MCP servers |
 | [config.toml](config.toml) | Fees, taxes, profit target and every assumption |
 | `broker/` | The code |
