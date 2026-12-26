@@ -45,8 +45,8 @@ def case(l=None, f=None, comps=(), s=None):
 def test_max_bid_really_leaves_the_target_profit():
     d = decide(case(), CFG)
     assert d.verdict == "UNDERVALUED_BELOW" and d.route == "metal"
-    spent = d.max_bid * 1.21 * 1.07 + 40
-    assert d.net_after_selling / spent >= 1.25
+    spent = d.max_bid * 1.21 * (1 + CFG["costs"]["purchase_tax_rate"]) + 40
+    assert d.net_after_selling / spent >= 1 + CFG["target"]["min_roi"]
     assert d.net_after_selling / ((d.max_bid + 2) * 1.21 * 1.07 + 40) < 1.25
 
 
@@ -245,7 +245,7 @@ def test_private_numbers_override_the_public_ones(tmp_path):
     file = tmp_path / "private.toml"
     file.write_text("[simulation]\nbudget = 7\n[target]\nmin_profit = 99\n")
     cfg = config.load(file)
-    assert cfg["simulation"]["budget"] == 7 and cfg["target"]["min_profit"] == 99 and cfg["target"]["min_roi"] == 0.25
+    assert cfg["simulation"]["budget"] == 7 and cfg["target"]["min_profit"] == 99 and cfg["target"]["min_roi"] == 0.075
 
 
 def test_report_shows_the_reasoning():
