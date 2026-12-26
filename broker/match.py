@@ -105,11 +105,15 @@ SILVER_90 = [(r"walking liberty (?:silver )?half|walking liberty(?! silver (?:ro
              (r"roosevelt (?:silver )?dimes?", 0.10, 1946, 1964, "Roosevelt dimes")]
 
 
+def maker_name(name: str) -> str:
+    return name.upper() if len(name) < 5 else name.title()
+
+
 def count(title: str) -> int | None:
     """How many pieces the title promises. None when it is plural without a number."""
     t = re.sub(r"\b\d+(?:\.\d+)?\s*(?:st|nd|rd|th)\b", " ", title)
     for pattern in (r"^\s*\*\s*(\d{1,3})\s*\*", r"\(\s*(?:lot of )?(\d{1,3})\s*\)", r"\b(?:lot|set|group lot|group|bag|roll|tube|pack) of (\d{1,3})\b",
-                    r"^\s*(?:nice |great )?(\d{1,3})\s*[-–x]?\s+(?!(?:oz|ounce|troy|gram|grams|gr|g|kilo|dollar|pesos?|cents?)\b)[A-Za-z(]",
+                    r"^\s*(?:nice |great )?(\d{1,3})\s*[-–x]?\s+(?!(?:fine mint|oz|ounce|troy|gram|grams|gr|g|kilo|dollar|pesos?|cents?)\b)[A-Za-z(]",
                     r"\b(\d{1,3})\s+(?:coins|pieces|bars|assorted|diff)"):
         if found := re.search(pattern, t, re.I):
             return int(found[1])
@@ -189,12 +193,12 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
             if not sealed and not loose:
                 return Skip(f"A {name} without its sealed card, which has no listed price.")
             return Match(carded if sealed else loose, "gold", each, units,
-                         f"{units} × {maker[0].upper() if len(maker[0]) < 5 else maker[0].title()} {name}, {'in its sealed card' if sealed else 'priced as loose'}")
+                         f"{units} × {maker_name(maker[0])} {name}, {'in its sealed card' if sealed else 'priced as loose'}")
         table = GRAM_BARS[metal]
         if size not in table:
             return Skip(f"No buyer product for a {name}.")
         notes = [] if re.search(r"\b(?:card|carded|assay|sealed)\b", text, re.I) else ["Ask the seller whether it is still in its sealed card. The buyer's price is for a carded bar."]
-        return Match(table[size], metal, each, units, f"{units} × {maker[0].title()} {name}", confirm=notes)
+        return Match(table[size], metal, each, units, f"{units} × {maker_name(maker[0])} {name}", confirm=notes)
     size = re.search(r"(?<![\d/.])(\d+(?:\.\d+)?|\d/\d+)(?:th)?\s*(?:troy\s*)?(?:oz|ounces?)\b", text, re.I)
     if not size:
         return Skip("The size is not stated.")
@@ -202,7 +206,7 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
     if metal != "silver" and ounces == 1 and not round_ and maker:
         sealed = re.search(r"\b(?:card|carded|assay|sealed)\b", text, re.I)
         carded, loose = OUNCE_BARS[metal]
-        return Match(carded if sealed or not loose else loose, metal, 1, units, f"{units} × {maker[0].title()} 1 oz {metal} bar{'' if sealed or not loose else ', priced as loose'}")
+        return Match(carded if sealed or not loose else loose, metal, 1, units, f"{units} × {maker_name(maker[0])} 1 oz {metal} bar{'' if sealed or not loose else ', priced as loose'}")
     if metal != "silver":
         return Skip(f"A {ounces:g} oz {metal} {'round' if round_ else 'bar'} with no matching buyer product.")
     brand = "engelhard" if "engelhard" in low else "rcm" if "royal canadian" in low else "perth" if "perth" in low else ""
@@ -275,6 +279,8 @@ def silver_coins(title: str, text: str, units: int | None, slab: re.Match | None
     if FOREIGN.search(low):
         return Skip("A foreign coin the buyer has no listed price for.")
     if re.search(r"silver eagle|american eagle.{0,30}silver|eagle silver dollar|american eagle silver", low):
+        if re.search(r"eagle design|\b1/\d+\s*(?:oz|ounce)|goldback", low):
+            return Skip("A look-alike of the Silver Eagle, or a small one, not the one-ounce coin.")
         if units is None:
             return Skip("The number of Silver Eagles is not clear.")
         many = f"{units} × American Silver Eagle"
