@@ -43,7 +43,7 @@ def closing_time(left: str, now: datetime) -> str:
 def parse_list(page: str, category: str, now: datetime | None = None) -> list[Lot]:
     now, lots = now or datetime.now(timezone.utc), []
     for part in re.split(r'(?=<h4 id="itemTitle\d+")', page)[1:]:
-        link = re.search(r'href="(/auction/(\d+)/item/([^"]+))"', part)
+        link = re.search(r'href="(/auction/(\d+)/item/([^"?]+))', part)
         title = re.search(r"<strong>(.*?)</strong>", part, re.S)
         if not link or not title:
             continue
@@ -59,6 +59,29 @@ def parse_list(page: str, category: str, now: datetime | None = None) -> list[Lo
             next_bid=amount(rf'id="lot_next_required_bid_[^>]*>\s*{MONEY}', part),
             ships="Shipping Available" in part))
     return lots
+
+
+def parse_sold(page: str, category: str) -> list[Lot]:
+    """Finished lots. `current_bid` is then the final price and `end_time` is when the lot closed."""
+    sold = []
+    for part in re.split(r'(?=<h4 id="itemTitle\d+")', page)[1:]:
+        text = words(part)
+        closed = re.search(r"Began Closing: \w+ (\d+/\d+/\d{4})", text)
+        if not closed or "Lot is Closed" not in text or re.search(r"reserve (?:has )?not", text, re.I):
+            continue
+        for lot in parse_list(part, category):
+            if lot.current_bid:
+                about = text.split("Lot is Closed", 1)[1].split("Coins, Currency & Precious Metals >")[0].strip()
+                sold.append(lot.model_copy(update={
+                    "end_time": datetime.strptime(closed[1], "%m/%d/%Y").date().isoformat(), "description": about}))
+    return sold
+
+
+def parse_closed_auctions(page: str, least: int) -> list[tuple[str, int]]:
+    """(auction, category) for each finished auction holding at least that many coin or metal lots."""
+    found = re.findall(r'href="/auction/(\d+)\?category_ids=(\d+)[^"]*"[^>]*>(.*?)</a>', page, re.S)
+    return [(auction, int(number)) for auction, number, label in found
+            if int(number) in CATEGORIES and (size := re.search(r"\((\d+)\)", words(label))) and int(size[1]) >= least]
 
 
 def parse_premium(page: str) -> float | None:
@@ -86,6 +109,21 @@ class KBid:
             for page in range(1, max_pages + 1):
                 lots = parse_list(self._get(f"/auction/search?search=Search&lot_list_format=full"
                                             f"&category_ids={number}&page={page}"), name)
+                new = [lot for lot in lots if lot.lot_id not in found]
+                if not new:
+                    break
+                found.update((lot.lot_id, lot) for lot in new)
+        return list(found.values())
+
+    def fetch_sold(self, list_pages: int = 6, least: int = 10) -> list[Lot]:
+        """What coin and bar lots really went for in recent auctions. K-BID keeps finished auctions public."""
+        auctions = [pair for page in range(1, list_pages + 1)
+                    for pair in parse_closed_auctions(self._get(f"/auction/list/closed?&page={page}"), least)]
+        found: dict[str, Lot] = {}
+        for auction, number in dict.fromkeys(auctions):
+            for page in range(1, 8):
+                lots = parse_sold(self._get(f"/auction/{auction}?lot_list_format=full&category_ids={number}&page={page}"),
+                                  CATEGORIES[number])
                 new = [lot for lot in lots if lot.lot_id not in found]
                 if not new:
                     break
