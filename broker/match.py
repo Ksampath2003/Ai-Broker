@@ -28,8 +28,8 @@ class Skip:
     why: str
 
 
-NOT_METAL = re.compile(r"\b(?:replica|cop(?:y|ies)|plated|gold[- ]?tone|layered|copper|gold ?backs?|certificate|bank ?note|"
-                       r"federal reserve|key ?chain|money clip|flakes|stamp|panel|bezel|brass|tokens?|medals?|display|"
+NOT_METAL = re.compile(r"\b(?:replica|cop(?:y|ies)|plated|gold[- ]?tone|layered|copper|gold ?backs?|(?:silver|gold) certificate|bank ?note|"
+                       r"federal reserve|key ?chain|money clip|flakes|stamp|panel|bezel|brass|tokens?|medals?|"
                        r"card display|jewelry|necklace|serving)\b", re.I)
 DAMAGED = re.compile(r"\b(?:holed|damaged|bent|off[- ]center|error)\b", re.I)
 MIXED = re.compile(r"\b(?:proof sets?|mint sets?|coin sets?|collection|album|assorted world|foreign|mixed (?:silver|lot)|"
@@ -86,8 +86,9 @@ def count(title: str) -> int | None:
         if number := NUMBERS.get((found[1] or found[2]).lower()):
             return number
     plural = re.search(r"\b(?:dollars|halves|quarters|dimes|eagles|bars|rounds|coins|morgans|nickels|pieces)\b", t, re.I)
+    unnumbered = re.search(r"\b(?:lot|group|bag|roll|tube|mixed dates?)\b", t, re.I)
     dates = re.search(r"\b(?:18|19|20)\d\d\b.{0,8}?(?:&|and|,|/)\s*(?:18|19|20)\d\d\b|P-D-S", t)
-    return None if plural or dates else 1
+    return None if plural or unnumbered or dates else 1
 
 
 def years(text: str) -> list[int]:
