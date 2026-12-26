@@ -61,6 +61,9 @@ You can also copy bids into `bids.csv` with the columns `lot_id,current_bid,ship
 
 | Path | What it is |
 |---|---|
+| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | What the code does today, step by step |
+| [docs/METAL_DESIGN.md](docs/METAL_DESIGN.md) | The plan it is being built towards, from finding a lot to selling it |
+| [docs/METAL_SOURCES.md](docs/METAL_SOURCES.md) | Where to buy metals below value, and which sites a program can read |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The research and analysis agents, and what is left for you to complete |
 | [docs/SITE_RULES.md](docs/SITE_RULES.md) | Rules of each site, and safety |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What was asked for, what was decided, and open questions |
