@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from . import config, connectors, report, simulate
+from . import buylist, config, connectors, report, simulate
 from .free_apis import metal_spot
 from .llm import AgentError
 from .models import Lot
@@ -100,6 +100,7 @@ def main() -> None:
     f.add_argument("--lot", action="append", default=[], help="review this lot id (repeatable)")
     f.add_argument("--bids", type=Path, help="CSV of current bids you copied after signing in")
     commands.add_parser("simulate", help="what it would have bought with your budget, and why; spends nothing")
+    commands.add_parser("buylist", help="the lots a real buyer would take at a profit today, as a page; spends nothing")
     commands.add_parser("connectors", help="check your MCP servers")
     args = parser.parse_args()
     config.load_env()
@@ -110,6 +111,8 @@ def main() -> None:
         find(cfg, args.limit, args.lot, args.bids)
     elif args.command == "simulate":
         simulate.run(cfg)
+    elif args.command == "buylist":
+        buylist.run(load_lots(), cfg)
     else:
         check_connectors()
 

@@ -182,7 +182,8 @@ def bars(title: str, text: str, units: int | None) -> Match | Skip | None:
              (100, "engelhard"): "100-oz-engelhard-silver-bar-999-fine000020", (100, "rcm"): "100-oz-royal-canadian-mint-silver-bar-999-fine000017"}
     if slug := exact.get((ounces, brand)):
         label = {"engelhard": "Engelhard", "rcm": "Royal Canadian Mint", "perth": "Perth Mint"}[brand]
-        return Match(slug, "silver", ounces, units, f"{units} × {label} {ounces:g} oz silver bar")
+        notes = [] if "bar" in low else ["The listing says “bullion”, not “bar”. Check the photos, because the buyer's price is for the bar."]
+        return Match(slug, "silver", ounces, units, f"{units} × {label} {ounces:g} oz silver bar", confirm=notes)
     plain = {1: "1-oz-silver-bar-999-fine-elemetalopmjm-bullionsd-bullion0051", 5: "5-oz-silver-bar-999-fine-elemetalopmjm-bullionsd-bullion0212",
              10: "10-oz-silver-bar-999-fine-elemetalopmjm-bullionsd-bullion0050", 100: "100-oz-silver-bar-999-fine-elemetalopmjm-bullionsd-bullion0049"}
     if ounces not in plain:

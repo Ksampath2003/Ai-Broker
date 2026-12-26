@@ -14,8 +14,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import buyers, config
+from .free_apis import ApiError, get_json, metal_spot
 from .match import Match, Skip, identify
 from .models import Lot
+from .sources.kbid import KBid
 
 TEMPLATE = Path(__file__).with_name("buylist.html")
 DATA, PAGE = config.DATA / "buylist.json", config.DATA / "buylist.html"
@@ -98,6 +100,31 @@ def wanted(lots: list[Lot]) -> list[str]:
     """The buyer's product pages worth opening for these lots."""
     found = (identify(lot) for lot in lots if lot.ships is not False)
     return sorted({match.slug for match in found if isinstance(match, Match)})
+
+
+def metal_prices() -> dict[str, float]:
+    """Only used to show how the buyer's price compares with the metal in the item. No limit depends on it."""
+    spot = metal_spot()["usd_per_troy_ounce"]
+    try:
+        spot["palladium"] = float(get_json("https://api.gold-api.com/price/XPD")["price"])
+    except (ApiError, KeyError, TypeError, ValueError):
+        pass
+    return spot
+
+
+def run(lots: list[Lot], cfg: dict) -> None:
+    """`lots` are the saved usauctionbrokers.com lots. K-BID and the buyer's prices are read fresh."""
+    kbid = KBid(cfg)
+    found = kbid.fetch()
+    kbid.add_premiums([lot for lot in found if lot.ships and isinstance(identify(lot), Match)])
+    now = datetime.now(timezone.utc).isoformat()
+    lots = [lot for lot in lots if lot.category.startswith("Coins") and lot.end_time > now] + found
+    result = build(lots, buyers.read(wanted(lots), cfg["source"]["user_agent"]), metal_prices(), cfg)
+    page = write(result)
+    good = [row for row in result["rows"]
+            if limit(row["net"], row["shipping"], row["premium"], result["tax"], result["target"]) >= (row["next"] or row["opens"] or 0.01)]
+    print(f"Looked at {len(lots)} lots. {len(result['rows'])} have a buyer, and {len(good)} still leave the "
+          f"{result['target']:.1%} target. Open {page}")
 
 
 def write(result: dict) -> Path:
