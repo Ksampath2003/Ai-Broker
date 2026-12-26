@@ -34,9 +34,12 @@ budget = 500
 .venv/bin/python -m broker simulate
 ```
 
-`buylist` needs no agent. It matches open bars and coins on usauctionbrokers.com and K-BID to what a real buyer,
-[Pure](https://www.collectpure.com/order-sheet), is bidding today, and writes `data/buylist.html`: what to buy, the most to bid,
-every cost and why. The profit target can be moved on the page. Run `scan` first.
+`buylist` needs no agent. It matches open bars and coins on usauctionbrokers.com, K-BID and Matthew Bullock Auctioneers to
+what a real buyer, [Pure](https://www.collectpure.com/order-sheet), is bidding today, and writes `data/buylist.html`: what to
+buy, the most to bid, every cost and why. The profit target can be moved on the page. Run `scan` first.
+
+Each limit is also held against what similar lots really sold for on K-BID and Matthew Bullock. Those final prices are kept in
+`data/sold.json` and grow with every run. A lot counts as worth a bid when one in ten similar lots closed at or under its limit.
 
 ```bash
 .venv/bin/python -m broker buylist
