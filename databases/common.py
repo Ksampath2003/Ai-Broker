@@ -118,6 +118,8 @@ def show(answer: dict) -> str:
     if answer.get("error"):
         return "\n".join([*lines, f"No answer: {answer['error']}"])
     lines.append(f"{answer['found']} found, {len(answer['rows'])} shown")
+    if answer.get("note"):
+        lines.append(f"Note: {answer['note']}")
     for row in answer["rows"]:
         facts = [f"{name.replace('_', ' ')}: {value}" for name, value in row.items() if value is not None and name not in ("title", "url")]
         lines += ["", str(row.get("title")), "  " + ", ".join(facts)] + ([f"  {row['url']}"] if row.get("url") else [])
@@ -126,7 +128,7 @@ def show(answer: dict) -> str:
 
 def program(about: About, read) -> None:
     """The command line of one database. `read(args)` gives the rows, or (rows, when they were read). It sets args.found
-    when more matched than it opened."""
+    when more matched than it opened, and args.note when part of the answer is missing."""
     parser = argparse.ArgumentParser(description=f"{about.name}: {about.gives}")
     parser.add_argument("words", nargs="*", help=about.ask)
     parser.add_argument("--limit", type=int, default=20, help="the most rows to show")
@@ -144,6 +146,8 @@ def program(about: About, read) -> None:
         if isinstance(rows, tuple):
             rows, answer["read_at"] = rows
         answer |= {"found": getattr(args, "found", len(rows)), "rows": rows[:args.limit]}
+        if note := getattr(args, "note", ""):
+            answer["note"] = note
     except (ApiError, httpx.HTTPError, ValueError) as error:
         answer["error"] = str(error) or type(error).__name__
     print(json.dumps(answer, indent=1) if args.json else show(answer))

@@ -135,3 +135,28 @@ def test_an_agent_can_list_the_databases_and_hears_why_one_has_no_answer():
 def test_words_can_never_act_as_an_option():
     done = subprocess.run([sys.executable, "-m", "databases.ebay", "--json", "--", "--limit", "x"], cwd=config.ROOT, capture_output=True, text=True)
     assert "switched off" in json.loads(done.stdout)["error"]
+
+
+def refusing(monkeypatch, tmp_path, refused_at):
+    """A site with two open sales that refuses one of them."""
+    from databases import bullock
+    monkeypatch.setattr(common.config, "DATA", tmp_path)
+    monkeypatch.setattr(bullock.Bullock, "open_sales", lambda self: ["/auctions/1-coin", "/auctions/2-coin"])
+
+    def read(self, sale):
+        if sale == refused_at:
+            raise bullock.httpx.HTTPStatusError("no", request=None, response=bullock.httpx.Response(429))
+        return [lot(source="bullock", shipping=0.0)]
+    monkeypatch.setattr(bullock.Bullock, "read", read)
+    return bullock
+
+
+def test_a_refusal_halfway_keeps_what_was_read_and_says_what_is_missing(monkeypatch, tmp_path):
+    asked = args("silver")
+    rows, _ = refusing(monkeypatch, tmp_path, "/auctions/2-coin").read(asked)
+    assert len(rows) == 1 and "429" in asked.note and "2-coin" in asked.note
+
+
+def test_a_refusal_at_the_start_is_an_error(monkeypatch, tmp_path):
+    with pytest.raises(common.ApiError, match="refused"):
+        refusing(monkeypatch, tmp_path, "/auctions/1-coin").read(args("silver"))

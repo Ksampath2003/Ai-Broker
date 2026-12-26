@@ -10,12 +10,12 @@ KEY OR SIGN-IN  None. Every visitor sees the bids.
 RUN IT          python -m databases.bullock silver round
                 python -m databases.bullock platinum --finished
 
-IT IS SLOW      A big sale has about 45 pages, which takes 2 to 3 minutes. The site asks programs not to use its search, so
-                everything is read and then filtered here. The reading is reused for 10 minutes.
+IT IS SLOW      A big sale has about 50 pages, which takes 2 to 3 minutes, and two are often open. The site asks programs not to use its search, so
+                everything is read and then filtered here. A reading is reused for 10 minutes.
 
 HOUSE RULES     Checked against the site on 2026-12-26:
                 - robots.txt closes /api, /asset, /admin and any link that searches, filters, sorts or sets a page size,
-                  and asks for one request a second. Only sale pages and their ?page= links are read, 1.5 seconds apart.
+                  and asks for one request a second. Only sale pages and their ?page= links are read, 2 seconds apart.
                 - The terms do not mention automated reading or copying.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ import httpx
 from broker import config, past
 from broker.models import Lot
 
-from .common import About, lot_row, matching, program, recent
+from .common import About, ApiError, lot_row, matching, program, recent
 from .kbid import words
 from .usauctionbrokers import parse_state
 
@@ -86,7 +86,7 @@ class Bullock:
     name = "bullock"
 
     def __init__(self, cfg: dict):
-        self.delay = max(1.5, cfg["source"]["delay_seconds"])
+        self.delay = max(2.0, cfg["source"]["delay_seconds"])
         self.http = httpx.Client(timeout=40, follow_redirects=True, headers={"User-Agent": cfg["source"]["user_agent"]})
 
     def _get(self, path: str) -> str:
@@ -105,8 +105,11 @@ class Bullock:
             found.update((lot.lot_id, lot) for lot in new)
         return list(found.values())
 
+    def open_sales(self) -> list[str]:
+        return parse_auctions(self._get("/auctions"))
+
     def fetch(self) -> list[Lot]:
-        return [lot for auction in parse_auctions(self._get("/auctions")) for lot in self.read(auction)]
+        return [lot for sale in self.open_sales() for lot in self.read(sale)]
 
     def fetch_sold(self, known: set[str] = frozenset(), sales: int = 2) -> list[Lot]:
         """Final prices from the latest finished sales, leaving out the ones already `known`."""
@@ -122,8 +125,17 @@ def read(args) -> list[dict] | tuple[list[dict], str]:
     if args.finished:
         lots = sorted(matching(past.add_new(site), args.words), key=lambda lot: lot.end_time, reverse=True)
         return [lot_row(lot, True) for lot in lots]
-    lots, read_at = recent("bullock", site.fetch, args.fresh)
-    return [lot_row(lot) for lot in sorted(matching(lots, args.words), key=lambda lot: lot.end_time)], read_at
+    lots, times = [], []
+    for sale in site.open_sales():
+        try:        # each sale is saved on its own, so a refusal halfway loses only the sale it happened in
+            found, read_at = recent(f"bullock-{re.search(r'[0-9]+', sale)[0]}", lambda: site.read(sale), args.fresh)
+        except httpx.HTTPStatusError as error:
+            args.note = f"The site refused ({error.response.status_code}) while {BASE}{sale} was being read, so that sale is missing. Wait before asking again."
+            break
+        lots, times = lots + found, [*times, read_at]
+    if not times:
+        raise ApiError(getattr(args, "note", "No sale is open."))
+    return [lot_row(lot) for lot in sorted(matching(lots, args.words), key=lambda lot: lot.end_time)], min(times)
 
 
 if __name__ == "__main__":
