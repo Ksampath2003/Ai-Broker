@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import date
 
 import httpx
 
@@ -23,16 +22,15 @@ KEEP = ("auction_lot_id", "auction_id", "title", "description", "winning_bid_amo
         "end_time", "is_no_sale", "is_past_end_time", "hide_winning_info", "has_reserve", "reserve_met", "primary_image")
 
 
-def parse_premium(page: str) -> float | None:
-    """The sale's own page states it as "10% on invoices under $10,000", or in its name as "10% BP"."""
-    text = words(re.sub(r"(?s)<script.*?</script>", " ", page))
+def parse_premium(text: str) -> float | None:
+    """The sale states it as "10% on invoices under $10,000", or in its name as "10% BP"."""
     found = re.search(r"(\d+(?:\.\d+)?)% on invoices under", text) or re.search(r"(\d+(?:\.\d+)?)% BP\b", text)
     return float(found[1]) if found else None
 
 
 def parse_lots(page: str, closed: bool = False) -> list[Lot]:
-    lots, free = [], bool(re.search(r"free shipping", words(page.split("<script", 1)[0] + page[:200000]), re.I))
-    premium = parse_premium(page)
+    lots, text = [], words(page)
+    premium, free = parse_premium(text), bool(re.search(r"free shipping", text, re.I))
     for key, value in parse_state(page).items():
         if not key.startswith("AuctionLot."):
             continue
