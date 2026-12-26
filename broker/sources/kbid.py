@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 import re
 import time
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -30,40 +31,39 @@ def amount(pattern: str, text: str) -> float | None:
     return float(found[1].replace(",", "")) if found else None
 
 
-def parse_list(page: str, category: str) -> list[Lot]:
-    lots = []
+def closing_time(left: str, now: datetime) -> str:
+    """The site gives the time left, such as "1w 5d" or "1d 1h 55m"."""
+    parts = {unit: int(number) for number, unit in re.findall(r"(\d+)\s*([wdhm])\b", left)}
+    if not parts:
+        return ""
+    return (now + timedelta(weeks=parts.get("w", 0), days=parts.get("d", 0), hours=parts.get("h", 0),
+                            minutes=parts.get("m", 0))).isoformat(timespec="minutes")
+
+
+def parse_list(page: str, category: str, now: datetime | None = None) -> list[Lot]:
+    now, lots = now or datetime.now(timezone.utc), []
     for part in re.split(r'(?=<h4 id="itemTitle\d+")', page)[1:]:
         link = re.search(r'href="(/auction/(\d+)/item/([^"]+))"', part)
         title = re.search(r"<strong>(.*?)</strong>", part, re.S)
         if not link or not title:
             continue
         image = re.search(r'<img[^>]+src="(https://[^"]+)"', part)
+        text = words(part)
+        about = re.search(r"No Connection! (.*?) ?Coins, Currency & Precious Metals >", text)
+        left = re.search(r"Time Remaining: (.*?) No Connection!", text)
         lots.append(Lot(
-            source="kbid", lot_id=f"{link[2]}-{link[3]}", url=BASE + link[1], title=words(title[1]), description="",
-            category=f"Coins > {category}", image_url=image[1] if image else None,
+            source="kbid", lot_id=f"{link[2]}-{link[3]}", url=BASE + link[1], title=words(title[1]),
+            description=about[1] if about else "", category=f"Coins > {category}",
+            end_time=closing_time(left[1], now) if left else "", image_url=image[1] if image else None,
             current_bid=amount(rf'id="lot_current_bid_[^>]*>\s*{MONEY}', part),
             next_bid=amount(rf'id="lot_next_required_bid_[^>]*>\s*{MONEY}', part),
             ships="Shipping Available" in part))
     return lots
 
 
-def add_details(lot: Lot, page: str) -> None:
-    """The description, closing time and latest bids from the lot's own page."""
-    text = words(page)
-    if about := re.search(r"Lot Description: (.*?) Details Terms Directions", text):
-        lot.description = about[1].strip()
-    if closes := re.search(r"\b([A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4} \d{1,2}:\d\d[ap]m [A-Z]{3})\b", text):
-        lot.end_time = closes[1]
-    lot.current_bid = amount(rf"Current Bid: {MONEY}", text) or lot.current_bid
-    lot.next_bid = amount(rf"Next Required Bid: {MONEY}", text) or lot.next_bid
-
-
-def parse_terms(page: str) -> dict:
-    """What one auction adds to the winning bid. Premium is None when the page does not state exactly one."""
-    text = words(page)
-    rates = {float(rate) for rate in re.findall(r"(\d+(?:\.\d+)?)\s*% (?:online )?buyer.?s premium", text, re.I)}
-    shipping = re.search(r"Shipping (?:& Handling|Terms|Information|Info).{0,700}", text, re.I)
-    return {"premium_pct": rates.pop() if len(rates) == 1 else None, "shipping_words": shipping[0] if shipping else ""}
+def parse_premium(page: str) -> float | None:
+    """The auction page states its rate as "Buyer's Premium Cap 15.00% $1,500.00": 15%, never more than $1,500."""
+    return amount(r"Buyer.?s Premium Cap (\d+(?:\.\d+)?)%", words(page))
 
 
 class KBid:
@@ -80,23 +80,23 @@ class KBid:
         return response.text
 
     def fetch(self, max_pages: int = 20) -> list[Lot]:
+        """Open lots with their public bids. Pages that hold 50 lots with full descriptions keep the visits few."""
         found: dict[str, Lot] = {}
         for number, name in CATEGORIES.items():
             for page in range(1, max_pages + 1):
-                lots = parse_list(self._get(f"/auction/search?search=Search&category_ids={number}&page={page}"), name)
+                lots = parse_list(self._get(f"/auction/search?search=Search&lot_list_format=full"
+                                            f"&category_ids={number}&page={page}"), name)
                 new = [lot for lot in lots if lot.lot_id not in found]
-                if not new:
-                    break
                 found.update((lot.lot_id, lot) for lot in new)
+                if len(new) < 50:
+                    break
         return list(found.values())
 
-    def detail(self, lots: list[Lot]) -> dict[str, dict]:
-        """Fills in the chosen lots, and returns each auction's terms by auction id."""
-        terms: dict[str, dict] = {}
+    def add_premiums(self, lots: list[Lot]) -> None:
+        """One visit per auction, so ask only for the auctions you care about."""
+        rates: dict[str, float | None] = {}
         for lot in lots:
             auction = lot.lot_id.split("-")[0]
-            if auction not in terms:
-                terms[auction] = parse_terms(self._get(f"/auction/{auction}"))
-            lot.premium_pct = terms[auction]["premium_pct"]
-            add_details(lot, self._get(lot.url.removeprefix(BASE)))
-        return terms
+            if auction not in rates:
+                rates[auction] = parse_premium(self._get(f"/auction/{auction}"))
+            lot.premium_pct = rates[auction]
