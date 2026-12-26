@@ -102,7 +102,7 @@ def evidence(sales: list[dict], cfg: dict) -> dict:
         ship = shipping_guess(sale["value"], cfg) if sale["shipping"] is None else sale["shipping"]
         by_kind.setdefault(sale["kind"], []).append([sale["share"], sale["value"], ship])
     days = sorted(sale["day"] for sale in sales)
-    return {"past": by_kind, "past_days": [days[0], days[-1]] if days else [],
+    return {"past": by_kind, "past_metal": {sale["kind"]: sale["metal"] for sale in sales}, "past_days": [days[0], days[-1]] if days else [],
             "past_sites": dict(Counter(SITES.get(sale["site"], sale["site"]) for sale in sales))}
 
 
